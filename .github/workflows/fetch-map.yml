@@ -1,0 +1,23 @@
+name: Fetch open data (map)
+on:
+  workflow_dispatch:
+  push:
+    paths: [tools/fetch_osm.py, .github/workflows/fetch-map.yml]
+permissions: {contents: write}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/fetch_osm.py raw/osm
+      - run: |
+          curl -sfL -A shanghai-ride "https://api.polyhaven.com/assets" | python3 -c "
+          import json,sys;d=json.load(sys.stdin)
+          print('\n'.join(sorted('%s|%s|%s|%s'%(['hdri','tex','model'][v['type']],k,','.join(v['categories'][:5]),v.get('polycount','')) for k,v in d.items())))" > raw/polyhaven.txt
+          git clone -q --depth 1 https://github.com/makehumancommunity/mpfb2 /tmp/mpfb && (cd /tmp/mpfb && zip -qr $GITHUB_WORKSPACE/raw/mpfb.zip src LICENSE* )
+          curl -sfL -o raw/mh_assets.zip https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip || echo "no mh assets"
+          ls -la raw raw/osm
+          (cd raw && find . -size +95M -exec split -b 90M {} {}.part \; -delete)
+      - run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git checkout --orphan raw-map; git rm -rq --cached .; git add -f raw; git commit -qm "Raw open data"; git push -f origin raw-map
