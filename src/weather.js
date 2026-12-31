@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { G, COMMON } from './shading.js';
 import { clamp } from './util.js';
-export const WX = { day: { v: 1.2, g: .5, rain: 0 }, rain: { v: 3.4, g: .45, rain: 1 }, wind: { v: 9.5, g: .62, rain: 0 }, night: { v: 2.2, g: .4, rain: 1 } };
+export const WX = { clear: { v: 1.6, g: .5, rain: 0 }, day: { v: 1.2, g: .5, rain: 0 }, rain: { v: 3.4, g: .45, rain: 1 }, wind: { v: 9.5, g: .62, rain: 0 }, night: { v: 2.2, g: .4, rain: 1 } };
 export class Weather {
   constructor(scene, ql) {
     this.v = [0, 0]; this.speed = 0; this.gust = 0; this.mode = WX.day; const n = this.n = [2500, 7000, 13000, 20000][ql], g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = Math.random(); g.setAttribute('seed', new T.InstancedBufferAttribute(s, 4)); g.instanceCount = n;

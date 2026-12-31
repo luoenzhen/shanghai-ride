@@ -7,11 +7,13 @@ export const MODES = {
 };
 // a rainy day under full cloud, and a bright day with a hard wind
 MODES.rain = { sun: [.3, .85, .25], sunCol: [0, 0, 0], sunI: 0, env: .80, haze: [.46, .50, .55], hazeSun: [0, 0, 0], fog: [.00075, 120, .9, .00005], bounce: [.40, .43, .47], glow: [0, 0, 0], exposure: 1.0, wet: 1, skyGain: .62, u: .59, src: 'night', nt: .12, floor: .35 };
+// the sun comes out over streets that are still wet
+MODES.clear = { ...MODES.day, sun: [.90, .42, .27], sunCol: [1., .80, .60], sunI: 11.0, env: .90, haze: [.60, .62, .68], hazeSun: [1.25, .74, .38], fog: [.00022, 200, .9, .00001], wet: .42, src: 'day', nt: 0 };
 MODES.wind = { sun: [.62, .82, .30], sunCol: [1., .93, .82], sunI: 9.5, env: .62, haze: [.50, .61, .76], hazeSun: [.42, .38, .30], fog: [.00010, 260, .9, 0], bounce: [1.0, 1.02, 1.08], glow: [0, 0, 0], exposure: 1.0, wet: 0, skyGain: 1.0, u: .59497, nt: 0 };
 export async function loadSkies(renderer, tex) {
   const out = {};
-  for (const k of ['day', 'rain', 'wind', 'night']) {
-    const m = MODES[k], h = new Uint16Array(await buf(`assets/env_${MODES[k].src || k}.bin`)), W = 256, H = 128, sd = new T.Vector3(...m.sun).normalize(), want = Math.atan2(sd.z, sd.x) / (2 * Math.PI) + .5, shift = k === 'day' || k === 'wind' ? m.u - want : 0, a = new Uint16Array(W * H * 4), h2f = T.DataUtils.fromHalfFloat, f2h = T.DataUtils.toHalfFloat;
+  for (const k of ['day', 'clear', 'rain', 'wind', 'night']) {
+    const m = MODES[k], h = new Uint16Array(await buf(`assets/env_${MODES[k].src || k}.bin`)), W = 256, H = 128, sd = new T.Vector3(...m.sun).normalize(), want = Math.atan2(sd.z, sd.x) / (2 * Math.PI) + .5, shift = k !== 'night' && k !== 'rain' ? m.u - want : 0, a = new Uint16Array(W * H * 4), h2f = T.DataUtils.fromHalfFloat, f2h = T.DataUtils.toHalfFloat;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = (((x + Math.round(shift * W)) % W + W) % W + y * W) * 3, d = (x + (H - 1 - y) * W) * 4, el = 1 - y / H * 2; const c = [h2f(h[s]), h2f(h[s + 1]), h2f(h[s + 2])]; for (let i = 0; i < 3; i++) { let v = Math.min(c[i], 30); if (k === 'night') v = v * [.55, .62, .95][i] * .55 + Math.exp(-Math.abs(el) * 7) * [3.4, 2.1, 1.15][i] * (.55 + .45 * Math.sin(x * .4) * Math.sin(x * .13 + 2)); else if (el < -.02) v = [.55, .46, .38][i] * .9 * (m.floor ?? 1); a[d + i] = f2h(v); } a[d + 3] = f2h(1); }
     const t = new T.DataTexture(a, W, H, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; const g = new T.PMREMGenerator(renderer); out[k] = { envT: g.fromEquirectangular(t).texture, sky: tex['sky_' + (m.src || k)], shift, ...m, sunV: sd }; g.dispose(); t.dispose();
   }
@@ -27,7 +29,7 @@ export async function loadSkies(renderer, tex) {
 }
 /** Three nested, texel-snapped shadow cascades that follow the camera focus. */
 export class Cascades {
-  constructor(scene, sizes, res) { this.sizes = sizes; this.lights = sizes.map((s, i) => { const l = new T.DirectionalLight(0xffffff, 1); l.castShadow = true; l.shadow.mapSize.set(res, res); const c = l.shadow.camera; c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 2600; c.updateProjectionMatrix(); l.shadow.bias = [-.00006, -.00016, -.0005][i]; l.shadow.normalBias = [.012, .05, .22][i]; l.shadow.radius = [2.4, 1.5, 1.1][i]; l.shadow.autoUpdate = false; scene.add(l, l.target); return l; }); this.f = 0; this.last = sizes.map(() => new T.Vector3(1e9)); }
+  constructor(scene, sizes, res) { this.sizes = sizes; this.lights = sizes.map((s, i) => { const l = new T.DirectionalLight(0xffffff, 1); l.castShadow = true; l.shadow.mapSize.set(res, res); const c = l.shadow.camera; c.left = c.bottom = -s; c.right = c.top = s; c.near = 1; c.far = 2600; c.updateProjectionMatrix(); l.shadow.bias = [-.00008, -.00011, -.0005][i]; l.shadow.normalBias = [.012, .05, .22][i]; l.shadow.radius = [2.4, 1.5, 1.1][i]; l.shadow.autoUpdate = false; scene.add(l, l.target); return l; }); this.f = 0; this.last = sizes.map(() => new T.Vector3(1e9)); }
   update(focus, fwd, sun, force) {
     const z = sun.clone(), x = new T.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x); this.f++;
     this.lights.forEach((l, i) => { const s = this.sizes[i], due = force || i === 0 || (i === 1 ? this.f % 2 === 0 : this.f % 9 === 0); if (!due) return; const c = focus.clone().addScaledVector(fwd, s * [.55, .62, .6][i]), t = 2 * s / l.shadow.mapSize.x, a = Math.round(c.dot(x) / t) * t, b = Math.round(c.dot(y) / t) * t, d = c.dot(z); const p = x.clone().multiplyScalar(a).addScaledVector(y, b).addScaledVector(z, d); if (!force && i === 2 && p.distanceTo(this.last[i]) < 6) return; this.last[i].copy(p); l.target.position.copy(p); l.position.copy(p).addScaledVector(z, 1500); l.updateMatrixWorld(); l.target.updateMatrixWorld(); l.shadow.needsUpdate = true; });

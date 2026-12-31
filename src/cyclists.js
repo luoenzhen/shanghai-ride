@@ -44,7 +44,7 @@ export class Cyclists {
   /** Metres from the middle of the street to this rider's line, always on the right-hand side. */
   off(c, w) { return w.c <= 4 ? Math.max(1.2, w.w / 2 - .55 - c.of * 1.35) : Math.max(.5, w.w / 2 - .5 - c.of * .25); }
   pick(from, to, w0) {
-    const g = this.g, ya = Math.atan2(g.X[to] - g.X[from], g.Z[to] - g.Z[from]), o = []; for (const [wi, k] of g.adj[to]) { const w = g.ways[wi]; if (!Cyclists.ok(w)) continue; for (const q of [k + 1, k - 1]) { if (q < 0 || q >= w.n.length || (w.one && q < k) || w.n[q] === from) continue; const m = w.n[q], a = Math.abs(wrap(Math.atan2(g.X[m] - g.X[to], g.Z[m] - g.Z[to]) - ya)); if (a > 2.2) continue; o.push([w, m, (w === w0 ? 5 : 1) * (a < .4 ? 3 : 1) * (w.c === 9 ? .25 : 1)]); } }
+    const g = this.g, ya = Math.atan2(g.X[to] - g.X[from], g.Z[to] - g.Z[from]), o = []; for (const [wi, k] of g.adj[to]) { const w = g.ways[wi]; if (!Cyclists.ok(w)) continue; for (const q of [k + 1, k - 1]) { if (q < 0 || q >= w.n.length || (w.one && q < k) || w.n[q] === from || g.broken(wi, Math.min(k, q))) continue; const m = w.n[q], a = Math.abs(wrap(Math.atan2(g.X[m] - g.X[to], g.Z[m] - g.Z[to]) - ya)); if (a > 2.2) continue; o.push([w, m, (w === w0 ? 5 : 1) * (a < .4 ? 3 : 1) * (w.c === 9 ? .25 : 1)]); } }
     if (!o.length) return null; let r = Math.random() * o.reduce((a, x) => a + x[2], 0); for (const x of o) if ((r -= x[2]) <= 0) return x; return o[0];
   }
   /** Add the next corner to a rider's path: where the two kerb-side lines meet, so left turns are made in two stages. */

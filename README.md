@@ -34,6 +34,18 @@ Fourteen pedestrians (`tools/people.py`, `tools/clips.py`): eight adults, two gr
 
 `src/ads.js` adds backlit boxes, notice boards, lamp-post banners, wall screens and bus shelters. Shelters and poles stand at the real bus stops in OpenStreetMap, under their real names. On Nanjing Road the tall neon signs carry the names of the shops mapped there; their lettering and colours are ours, not the shops' logos. The posters are original artwork for no particular brand (`tools/bake_ads.py`, `tools/ads/`), typeset over scenes from the game and rendered still lifes.
 
+## Weather, trees and transport
+
+Five kinds of weather (`src/weather.js`, `src/sky.js`): after the rain, sunrise, windy day, rainy day and rainy night. The wind gusts, bends trees, carries leaves, slows and pushes riders, and people lean into it.
+
+Trees are grown in your browser by `src/treegen.js`, so no two visits have the same ones: twelve species and five shrubs, one species per street as the city plants them, mixed groves in parks. The leaf artwork is drawn by `tools/leafcards.py`.
+
+`src/transit.js` puts shelters, route signs and waiting passengers at the mapped bus stops, with the routes that serve each one, and metro entrances at the mapped exits with station name, line numbers and exit number (`tools/fetch_transit.py`, `tools/bake_transit.py`). Buses pull in at the stops.
+
+## Orders, directions and watch mode
+
+An order starts at a mapped restaurant and ends at a mapped house number (`newOrder` in `src/main.js`). `src/nav.js` works out turns and street names along the way and also rides the bike in watch mode. The pace of the title screen and short missions was inspired by Yellow Shift (yellow-shift-nyc.vercel.app); no code or assets were taken from it.
+
 ## Checking the rules
 
 `tests/run.sh <runner>` rides blindly around five places and counts any time the rider or a pedestrian crosses a wall, or a pedestrian stands on a road. All three counts should be 0.

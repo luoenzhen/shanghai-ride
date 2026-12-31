@@ -27,7 +27,7 @@ def load(p):
     return J, G, P, ft
 def sl(A,B,t):
     M = A+(B-A)*t; u,_,v = np.linalg.svd(M); return u @ v
-def cycle(p, N=32):
+def cycle(p, N=32, lo=.8, hi=1.55):
     J,G,P,ft = load(p); hip = P["Hips"]; F = len(hip); L,R = P["LeftFoot"],P["RightFoot"]
     v = hip[-1]-hip[0]; a = np.linalg.norm(np.diff(hip[::12],axis=0)[:,[0,2]],axis=1); sp = np.convolve(a,np.ones(5)/5,"same")
     # local heading over a second of motion, step signal = left foot ahead of right foot
@@ -36,7 +36,7 @@ def cycle(p, N=32):
     best = None
     for x,y in zip(pk,pk[1:]):
         T = (y-x)*ft
-        if not .8 < T < 1.55 or x < 25 or hd[x]@hd[y] < .985: continue
+        if not lo < T < hi or x < 25 or hd[x]@hd[y] < .985: continue
         e = sum(np.linalg.norm(G[b][x]-G[b][y]) for b in ("LeftUpLeg","RightUpLeg","LeftArm","RightArm","Spine1","LeftLeg","RightLeg"))
         if best is None or e < best[0]: best = (e,x,y)
     if not best: return None
