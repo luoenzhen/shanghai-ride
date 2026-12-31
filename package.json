@@ -1,0 +1,1 @@
+{"name":"shanghai-ride","private":true,"version":"1.0.0","scripts":{"build":"./build.sh"},"dependencies":{"three":"0.188.0"},"devDependencies":{"esbuild":"*","@dgreenheck/ez-tree":"1.1.0"}}
