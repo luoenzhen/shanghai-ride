@@ -1,0 +1,14 @@
+{
+  "last_release": "2026-12-16.0",
+  "last_run": "2026-12-31T05:59:27.695675+00:00",
+  "theme": "buildings",
+  "type": "building",
+  "bbox": {
+    "xmin": 121.42,
+    "ymin": 31.185,
+    "xmax": 121.545,
+    "ymax": 31.265
+  },
+  "backend": "geojsonseq",
+  "output": "/home/runner/work/shanghai-ride/shanghai-ride/raw/ov_building.jsonl"
+}
