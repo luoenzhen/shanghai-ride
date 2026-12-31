@@ -48,7 +48,11 @@ export function waterMaterial() {
   }, 'water');
 }
 const KY = k => k === 0 ? 0 : .13;
+const HC = 4; export function addSolid(H, it) { const ex = Math.abs(it[2]) + it[4] + 1, ez = Math.abs(it[3]) + it[4] + 1; for (let i = Math.floor((it[0] - ex) / HC); i <= Math.floor((it[0] + ex) / HC); i++) for (let j = Math.floor((it[1] - ez) / HC); j <= Math.floor((it[1] + ez) / HC); j++) { const k = i * 100003 + j, l = H.get(k); l ? l.push(it) : H.set(k, [it]); } }
 export class Ground {
+  extra = new Map();
+  /** Push a circle out of every pole, tree, fence, railing and pillar it touches. */
+  solids(x, z, r, push) { const k = Math.floor(x / HC) * 100003 + Math.floor(z / HC), [i, j] = this.key(x, z); for (const H of [this.tiles.get(i + '_' + j)?.hash, this.extra, x - this.meta.x0 - i * 400 < 3 ? this.tiles.get((i - 1) + '_' + j)?.hash : null, x - this.meta.x0 - i * 400 > 397 ? this.tiles.get((i + 1) + '_' + j)?.hash : null, -z - this.meta.y0 - j * 400 < 3 ? this.tiles.get(i + '_' + (j - 1))?.hash : null, -z - this.meta.y0 - j * 400 > 397 ? this.tiles.get(i + '_' + (j + 1))?.hash : null]) { const l = H?.get(k); if (l) for (const s of l) { const L2 = s[2] * s[2] + s[3] * s[3], t = L2 ? clamp(((x - s[0]) * s[2] + (z - s[1]) * s[3]) / L2, -1, 1) : 0, dx = x - s[0] - s[2] * t, dz = z - s[1] - s[3] * t, R = r + s[4], d2 = dx * dx + dz * dz; if (d2 < R * R) { const d = Math.sqrt(d2) || .001; push(dx / d, dz / d, R - d); } } } }
   constructor(scene, meta, mat, mark) { Object.assign(this, { scene, meta, mat, mark }); this.tiles = new Map(); this.queue = []; this.R = 1150; this.near = 2; this.group = new T.Group(); scene.add(this.group); }
   key(x, z) { return [Math.floor((x - this.meta.x0) / this.meta.ts), Math.floor((-z - this.meta.y0) / this.meta.ts)]; }
   update(x, z) {
@@ -79,6 +83,8 @@ export class Ground {
     if (nm) { const p = new Float32Array(nm * 12), n = new Float32Array(nm * 12), k = new Float32Array(nm * 4), x = new Uint32Array(nm * 6); for (let i = 0; i < nm; i++, o += 36) { for (let q = 0; q < 4; q++) { p[i * 12 + q * 3] = d.getInt32(o + q * 8, true) / 100; p[i * 12 + q * 3 + 1] = .006; p[i * 12 + q * 3 + 2] = -d.getInt32(o + q * 8 + 4, true) / 100; n[i * 12 + q * 3 + 1] = 1; k[i * 4 + q] = d.getUint32(o + 32, true); } x.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); }
       const h = new T.BufferGeometry(); h.setAttribute('position', new T.BufferAttribute(p, 3)); h.setAttribute('normal', new T.BufferAttribute(n, 3)); h.setAttribute('kind', new T.BufferAttribute(k, 1)); h.setIndex(new T.BufferAttribute(x, 1)); const q = new T.Mesh(h, this.mark); q.position.set(ox, 0, oz); q.receiveShadow = true; q.layers.set(1); q.matrixAutoUpdate = false; q.updateMatrix(); t.meshes.push(q); }
     const pr = t.props = new Float32Array(np * 5); for (let i = 0; i < np; i++, o += 8) { const ty = d.getUint8(o + 4); pr[i * 5] = ox + d.getUint16(o, true) * S; pr[i * 5 + 1] = oz - d.getUint16(o + 2, true) * S; pr[i * 5 + 2] = ty; pr[i * 5 + 3] = d.getUint8(o + 5) / 255 * Math.PI * 2; pr[i * 5 + 4] = d.getUint8(o + 6) / 150; }
+    // everything solid on this tile goes into a 4 m hash so the rider and pedestrians share one collision test
+    const HS = t.hash = new Map(); for (let i = 0; i < pr.length; i += 5) { const [x, z, ty, r, s] = pr.subarray(i, i + 5), c = Math.cos(r), n = -Math.sin(r); const it = ty === 5 ? [x, z, c * 2, n * 2, .15] : ty === 4 ? [x, z, c, n, .05] : ty === 7 ? [x, z, c * .62, n * .62, .28] : ty === 0 || ty === 1 ? [x, z, 0, 0, .23 * s] : ty === 2 ? [x, z, 0, 0, .13] : ty === 3 ? [x, z, 0, 0, .13] : ty === 6 ? [x, z, Math.sin(r + Math.PI / 2) * .55, Math.cos(r + Math.PI / 2) * .55, .12] : ty === 9 ? [x, z, 0, 0, .36] : null; if (it) addSolid(HS, it); }
     t.raw = { V: V.slice(), I: I.slice(), K: K.slice() }; t.meshes.forEach(q => this.group.add(q)); t.state = 2; this.dirty = true;
   }
   /** Surface kind under a point: 255 water, or the ground kinds above. Rasterised once per tile. */

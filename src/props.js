@@ -45,19 +45,19 @@ export class Props {
   }
   update(ground, x, z, yaw, decks, force) {
     const L = this.last; if (!force && !ground.dirty && Math.hypot(x - L[0], z - L[1]) < 7 && Math.abs(Math.sin((yaw - L[2]) / 2)) < .09) return false; ground.dirty = false; this.last = [x, z, yaw];
-    const p = this.pools, q = this.q, fx = Math.sin(yaw), fz = Math.cos(yaw), all = [p.lamp, p.signal, p.rail, p.bike, p.bin, p.ubox, p.bush, p.wall, ...['plane', 'park'].flatMap(k => p.tree[k].flat())]; all.forEach(k => k.begin()); this.lamps.length = 0; this.solid = [];
+    const p = this.pools, q = this.q, fx = Math.sin(yaw), fz = Math.cos(yaw), all = [p.lamp, p.signal, p.rail, p.bike, p.bin, p.ubox, p.bush, p.wall, ...['plane', 'park'].flatMap(k => p.tree[k].flat())]; all.forEach(k => k.begin()); this.lamps.length = 0; 
     const R2 = q.treeFar ** 2, a0 = q.tree0 ** 2, a1 = q.tree1 ** 2;
     for (const t of ground.tiles.values()) { if (!t.props || ground.dist(t.i, t.j, x, z) > q.treeFar) continue; const a = t.props; for (let i = 0; i < a.length; i += 5) {
       const dx = a[i] - x, dz = a[i + 1] - z, d2 = dx * dx + dz * dz; if (d2 > R2) continue; const ty = a[i + 2], r = a[i + 3], s = a[i + 4], f = dx * fx + dz * fz, vis = d2 < 3600 || f > Math.sqrt(d2) * .52; 
-      if (ty === 2) { if (d2 < 48400) this.lamps.push(a[i], 0, a[i + 1], r + Math.PI / 2); if (vis && d2 < 250000) p.lamp.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); if (d2 < 400) this.solid.push(a[i], a[i + 1], .16); continue; }
+      if (ty === 2) { if (d2 < 48400) this.lamps.push(a[i], 0, a[i + 1], r + Math.PI / 2); if (vis && d2 < 250000) p.lamp.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); continue; }
       if (!vis) continue;
-      if (ty < 2) { const k = ty ? 'park' : 'plane', v = Math.floor(r * 7.3) % 3, lod = d2 < a0 ? 0 : d2 < a1 ? 1 : 2; p.tree[k][lod][v].add(a[i], .05, a[i + 1], r * 3.1, s * (ty ? .86 : .82)); if (d2 < 400) this.solid.push(a[i], a[i + 1], .24 * s); }
-      else if (ty === 3) { if (d2 < 90000) p.signal.add(a[i], .13, a[i + 1], r, 1); if (d2 < 400) this.solid.push(a[i], a[i + 1], .15); }
-      else if (ty === 4) { if (d2 < 32400) p.rail.add(a[i], 0, a[i + 1], r + Math.PI / 2, 1); if (d2 < 225) { const c = Math.cos(r), n = -Math.sin(r); for (const o of [-.7, 0, .7]) this.solid.push(a[i] + c * o, a[i + 1] + n * o, .32); } }
-      else if (ty === 5) { if (d2 < 62500) { p.wall.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); } if (d2 < 400) { const c = Math.cos(r), n = -Math.sin(r); for (const o of [-1.6, -.8, 0, .8, 1.6]) this.solid.push(a[i] + c * o, a[i + 1] + n * o, .38); } }
-      else if (ty === 6) { if (d2 < 12100) p.bike.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); if (d2 < 100) this.solid.push(a[i], a[i + 1], .3); }
-      else if (ty === 7) { if (d2 < 14400) p.bin.add(a[i], .13, a[i + 1], r, 1); if (d2 < 100) this.solid.push(a[i], a[i + 1], .5); }
-      else if (ty === 9) { if (d2 < 14400) p.ubox.add(a[i], .13, a[i + 1], r, 1.25); if (d2 < 100) this.solid.push(a[i], a[i + 1], .45); }
+      if (ty < 2) { const k = ty ? 'park' : 'plane', v = Math.floor(r * 7.3) % 3, lod = d2 < a0 ? 0 : d2 < a1 ? 1 : 2; p.tree[k][lod][v].add(a[i], .05, a[i + 1], r * 3.1, s * (ty ? .86 : .82)); }
+      else if (ty === 3) { if (d2 < 90000) p.signal.add(a[i], .13, a[i + 1], r, 1); }
+      else if (ty === 4) { if (d2 < 32400) p.rail.add(a[i], 0, a[i + 1], r + Math.PI / 2, 1); }
+      else if (ty === 5) { if (d2 < 62500) { p.wall.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); } }
+      else if (ty === 6) { if (d2 < 12100) p.bike.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); }
+      else if (ty === 7) { if (d2 < 14400) p.bin.add(a[i], .13, a[i + 1], r, 1); }
+      else if (ty === 9) { if (d2 < 14400) p.ubox.add(a[i], .13, a[i + 1], r, 1.25); }
       else if (ty === 8) { if (d2 < 40000) p.bush.add(a[i], -.75 * s, a[i + 1], r, s * .19); } } }
     for (const l of decks.lamps) { const d2 = (l[0] - x) ** 2 + (l[2] - z) ** 2; if (d2 < 48400) this.lamps.push(l[0], l[1], l[2], l[3]); if (d2 < 250000) p.lamp.add(l[0], l[1], l[2], l[3], 1); }
     all.forEach(k => k.end()); this.signs && this.signs.update(x, z, fx, fz); return true;
