@@ -2,7 +2,7 @@ import * as T from 'three';
 import { G, COMMON } from './shading.js';
 import { buf } from './util.js';
 export const MODES = {
-  day: { sun: [.90, .335, .27], sunCol: [1., .775, .54], sunI: 11.5, env: 3.0, haze: [.62, .60, .62], hazeSun: [1.7, .90, .38], fog: [.00021, 230, .9, .00001], bounce: [1.25, 1.25, 1.32], glow: [0, 0, 0], exposure: 1.0, wet: 0, skyGain: 1.0, u: .60718 },
+  day: { sun: [.90, .335, .27], sunCol: [1., .775, .54], sunI: 11.5, env: 3.0, haze: [.62, .60, .62], hazeSun: [1.35, .74, .33], fog: [.00016, 230, .9, .00001], bounce: [1.25, 1.25, 1.32], glow: [0, 0, 0], exposure: 1.0, wet: 0, skyGain: 1.0, u: .60718 },
   night: { sun: [-.3, .8, .5], sunCol: [.4, .5, .8], sunI: .0, env: .085, haze: [.034, .036, .052], hazeSun: [0, 0, 0], fog: [.00045, 150, .9, .00001], bounce: [.050, .042, .038], glow: [.42, .27, .13], exposure: 1.28, wet: 1, skyGain: .032, u: .59 },
 };
 export async function loadSkies(renderer, tex) {

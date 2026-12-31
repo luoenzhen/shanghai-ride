@@ -48,7 +48,7 @@ export class Peds {
         if (blocked && time - (e.last || -9) > 2.5) { e.dir = -e.dir; e.last = time; } else if (blocked && time - e.last > 1.2) { e.clip = 2; e.ph = Math.random(); }
         if (!wall && this.w.ground.kindAt(nx, nz) > 0) { e.x = nx; e.z = nz; mv = sp; e.t += (Math.sin(e.yaw) * dx + Math.cos(e.yaw) * dz) * sp * dt / L; } if (e.t > 1) { if (e.k + 2 < w.n.length) { e.k++; e.t = 0; } else { e.t = 1; e.dir = -1; } } else if (e.t < 0) { if (e.k > 0) { e.k--; e.t = 1; } else { e.t = 0; e.dir = 1; } }
         e.ph += mv * dt / (D.stride * e.sc); } else e.ph += dt / 6.5; e.first = 0;
-      const lod = dc < this.q.pedLod ? 0 : 1; let K = this.kinds[e.kind].L[lod], n = K.P.add(e.x, .13, e.z, e.yaw, e.sc); if (n < 0) { K = this.kinds[e.kind].L[1]; n = K.P.add(e.x, .13, e.z, e.yaw, e.sc); } if (n >= 0) K.an.set([e.ph, e.clip, e.top, 0], n * 4);
+      if (dc < 1.7) continue; const lod = dc < this.q.pedLod ? 0 : 1; let K = this.kinds[e.kind].L[lod], n = K.P.add(e.x, .13, e.z, e.yaw, e.sc); if (n < 0) { K = this.kinds[e.kind].L[1]; n = K.P.add(e.x, .13, e.z, e.yaw, e.sc); } if (n >= 0) K.an.set([e.ph, e.clip, e.top, 0], n * 4);
       if (e.clip === 1) { const s = Math.sin(e.yaw), c = Math.cos(e.yaw), h = D.hu, X = e.x + (h[0] * c + h[2] * s) * e.sc, Z = e.z + (-h[0] * s + h[2] * c) * e.sc; this.e.set(.10 + .02 * Math.sin(e.ph * 12.57), e.yaw, -.13 + .012 * Math.sin(e.ph * 6.28), 'YXZ'); this.M.makeRotationFromEuler(this.e).setPosition(X, .13 + h[1] * e.sc + .012 * Math.sin(e.ph * 12.57), Z); const u = this.um.mat(this.M); if (u >= 0) this.um.ms[0].instanceColor.array.set(UMB[e.um], u * 3); }
     }
     this.kinds.forEach(k => k.L.forEach(l => { l.P.end(); l.an.needsUpdate = true; })); this.um.end();

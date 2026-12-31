@@ -393,6 +393,8 @@ for w in flat:
 qT = STRtree([Point(q[0][0]) for q in quads]); print("marking quads", len(quads))
 
 # ---------- street furniture ----------
+nuse = collections.Counter(n for w in flat if w.c <= 13 and not w.area for n in set(w.n))   # every side opening, lane and path
+openU = unary_union([Point(pos[n]).buffer(6.5) for n,k in nuse.items() if k > 1]); prepare(openU); pathW = unary_union([g for g,w in paved if w.c in (12,13)]).buffer(.8); prepare(pathW)
 props = []  # x,y,type,rot,scale : 0 plane tree,1 park tree,2 lamp,3 signal,4 railing(2m),5 bollard,6 bikes,7 bin,8 hedge/shrub,9 utility box
 bpre = bt; occ = set()
 def freeSpot(x,y,r):
@@ -422,7 +424,7 @@ for w in flat:
             s += treeStep or 8.
     # white railings that split cars from bikes on main roads
     if w.c in (2,4):
-        g = l.difference(jzone); 
+        g = l.difference(jzone).difference(openU)
         for m in (g.geoms if hasattr(g,"geoms") else [g]):
             if m.is_empty or m.length < 24 or r.random() < .45: continue
             for sd in ((-1,) if w.one else (1,-1)):
@@ -454,7 +456,7 @@ for w in flat:
         while s < l.length-6:
             P = l.interpolate(s); A = l.interpolate(s-2); C_ = l.interpolate(s+2); an = math.atan2(C_.y-A.y, C_.x-A.x); f = lambda a,k: (P.x-math.sin(an)*(o+k*sd)+math.cos(an)*a, P.y+math.cos(an)*(o+k*sd)+math.sin(an)*a); s += 4.
             c = Point(f(0,0)); 
-            if abs(math.dist((A.x,A.y),(C_.x,C_.y))-4) > .04 or jzone.contains(P) or pedAll.contains(c) or quay.contains(c): continue
+            if abs(math.dist((A.x,A.y),(C_.x,C_.y))-4) > .04 or jzone.contains(P) or pedAll.contains(c) or quay.contains(c) or pathW.intersects(LineString([f(-2,0),f(2,0)])): continue
             if any(asphU.contains(Point(f(a,k))) or waterU.contains(Point(f(a,k))) for a in (-2.6,0,2.6) for k in (-.6,1.5)): continue
             if any(res[i][0].distance(c) < 2.9 for i in bt.query(c.buffer(3))): continue
             props.append((c.x,c.y,5,an+(0 if sd>0 else math.pi),1)); wallT += 1

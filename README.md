@@ -16,4 +16,4 @@ Ride a bicycle through real central Shanghai, at sunrise or on a rainy night. Ru
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. The derived map files in `site/data` are also under the ODbL.
 - Skies and scanned materials: [Poly Haven](https://polyhaven.com) (CC0). People: [MakeHuman](http://www.makehumancommunity.org) system assets (CC0).
 - [three.js](https://threejs.org) and [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Fonts: Instrument Sans and Noto Serif SC (OFL).
-- Shop names on the signs are invented. The riding game [Down the Wall](https://anstap-ride.pages.dev/) was the inspiration.
+- Shop names and house numbers are the real ones mapped in OpenStreetMap; fronts with no mapped shop are left blank. Motion capture: [CMU Graphics Lab](http://mocap.cs.cmu.edu). The riding game [Down the Wall](https://anstap-ride.pages.dev/) was the inspiration.

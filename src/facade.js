@@ -3,7 +3,7 @@ import { lit } from './shading.js';
 const V = /* glsl */`
 attribute vec4 aWall; attribute vec4 aSt; varying vec4 vWall; varying vec3 vP; flat varying vec4 vSt; varying vec3 vWN;`;
 const F = /* glsl */`
-precision highp sampler2DArray; uniform sampler2DArray tWC,tWN; uniform sampler2D tSign; varying vec4 vWall; varying vec3 vP; flat varying vec4 vSt; varying vec3 vWN;
+precision highp sampler2DArray; uniform sampler2DArray tWC,tWN; varying vec4 vWall; varying vec3 vP; flat varying vec4 vSt; varying vec3 vWN;
 vec3 fEmit=vec3(0.); float fRough=.8,fMetal=0.,fGlass=0.; vec3 fN=vec3(0.,0.,1.);
 float box(vec2 p,vec2 a,vec2 b,vec2 w){vec2 s=smoothstep(a-w,a+w,p)*(1.-smoothstep(b-w,b+w,p));return s.x*s.y;}
 vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);}
@@ -40,12 +40,10 @@ void facade(inout vec3 col,vec3 vt,float dist){
   bool shop=shops>.5&&shops<1.5&&shopH>0.&&y<shopH&&L>4.;
   vec3 amb=vec3(1.); float onp=h21(id+1.3); float hourly=sty<2.5?.46:sty<3.5?.42:sty<4.5?.55:sty<5.5?.35:.25; float on=step(onp,hourly)*lit; vec3 lampc=mix(vec3(1.,.70,.40),vec3(.86,.94,1.),step(.62,h21(id+7.))*(sty<2.5?.75:1.)); float lum=on*(.35+.9*h21(id+5.));
   if(shop){
-    float sn=max(1.,floor(L/6.2+.3)),sw=L/sn,si=floor(min(u,L-.001)/sw); vec2 sid=vec2(si+seed*311.,seed*77.); float su=u/sw-si; float open=step(h21(sid+2.),mix(.35,.86,lit)); float hs=h21(sid+5.); float sh0=shopH-1.0;
+    float sn=max(1.,floor(L/6.2+.3)),sw=L/sn,si=floor(min(u,L-.001)/sw); vec2 sid=vec2(si+seed*311.,seed*77.); float su=u/sw-si; float open=step(h21(sid+2.),mix(.80,.86,lit)); float hs=h21(sid+5.); float sh0=shopH-1.0;
     float pier=1.-box(vec2(su,.5),vec2(.03,0.),vec2(.97,1.),vec2(px/sw,1.)); 
     if(y>sh0-.12){ // sign board
-      vec2 q=vec2((su-.03)/.94,(y-sh0)/.84); float in_=box(q,vec2(0.),vec2(1.),vec2(px/sw,px)); float k=floor(h21(sid+11.)*64.); float asp=(sw*.94)/.84; vec2 a=vec2((q.x-.5)*asp/5.333+.5,q.y); vec3 t=vec3(0.); float ins=step(0.,a.x)*step(a.x,1.);
-      vec2 cell=vec2(mod(k,4.),floor(k/4.)); vec2 auv=(cell+vec2(clamp(a.x,.004,.996),1.-clamp(a.y,.02,.98)))/vec2(4.,16.); t=textureGrad(tSign,auv,dFdx(vec2(u,-y))/sw*vec2(.25,.0625),dFdy(vec2(u,-y))/sw*vec2(.25,.0625)).rgb; vec2 e0=(cell+vec2(.006,.5))/vec2(4.,16.); vec3 bg=textureLod(tSign,e0,0.).rgb; t=mix(bg,t,ins); t*=t;
-      col=mix(base*.6,t*.85,in_); fEmit+=t*in_*lit*mix(.0,2.6,step(.18,hs)); fRough=.45; fN=vec3(0.,0.,1.); return; }
+      vec2 q=vec2((su-.03)/.94,(y-sh0)/.84); float in_=box(q,vec2(0.),vec2(1.),vec2(px/sw,px)); float k=h21(sid+11.); vec3 t=k<.22?vec3(.30,.035,.03):k<.38?vec3(.035,.09,.22):k<.52?vec3(.03,.13,.09):k<.70?vec3(.045,.045,.05):k<.86?vec3(.42,.40,.36):vec3(.20,.12,.06); t*=.85+.15*vn(vec2(u*3.,y*9.)); col=mix(base*.6,t*.85,in_); fEmit+=t*in_*lit*.5; fRough=.45; fN=vec3(0.,0.,1.); return; }
     float dW=.25; vec2 sf=vec2(fract(su*(hs<.5?3.:4.)),y/sh0); float mull=1.-box(sf,vec2(.02,.03),vec2(.98,.97),vec2(px/sw*3.,px/sh0)); 
     if(pier>.5||(open<.5)){ if(open<.5&&pier<.5){col=texA(10.,vec2(u,y),2.2)*mix(vec3(.9),vec3(.55,.62,.7),hs)*.85; nrmA(10.,vec2(u,y),2.2,1.);} else col=base*.85; return; }
     vec3 rm=room(vec2(su,y/sh0),vec2(sw,sh0),5.,vt,sid,mix(.55,1.05,lit),1.)*mix(vec3(1.,.86,.66),vec3(.95,1.,1.05),step(.5,h21(sid+21.)));
@@ -86,10 +84,10 @@ void facade(inout vec3 col,vec3 vt,float dist){
   if(sty>4.5&&sty<5.5){ float up=exp(-mod(yy,fh*3.)*.30)*(.62+.48*cos((f.x-.0)*6.283)); fEmit+=wallc*vec3(1.,.64,.30)*lit*up*.82*(1.-win*.85); }
   else if(sty>3.5&&sty<4.5&&s3>.72){ float ed=1.-smoothstep(.06,.14+px,abs(H-1.2-y)); fEmit+=mix(vec3(1.,.82,.58),hue(s2),.35)*lit*ed*1.3; }
 }`;
-export function facadeMaterial(wc, wn, sign) {
+export function facadeMaterial(wc, wn) {
   const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0 });
   return lit(m, s => {
-    Object.assign(s.uniforms, { tWC: { value: wc }, tWN: { value: wn }, tSign: { value: sign } });
+    Object.assign(s.uniforms, { tWC: { value: wc }, tWN: { value: wn } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall=aWall;vSt=aSt;vP=(modelMatrix*vec4(position,1.)).xyz;vWN=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + F)
       .replace('#include <map_fragment>', /* glsl */`

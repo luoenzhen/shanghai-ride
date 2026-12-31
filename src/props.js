@@ -51,7 +51,7 @@ export class Props {
       const dx = a[i] - x, dz = a[i + 1] - z, d2 = dx * dx + dz * dz; if (d2 > R2) continue; const ty = a[i + 2], r = a[i + 3], s = a[i + 4], f = dx * fx + dz * fz, vis = d2 < 3600 || f > Math.sqrt(d2) * .52; 
       if (ty === 2) { if (d2 < 48400) this.lamps.push(a[i], 0, a[i + 1], r + Math.PI / 2); if (vis && d2 < 250000) p.lamp.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); continue; }
       if (!vis) continue;
-      if (ty < 2) { const k = ty ? 'park' : 'plane', v = Math.floor(r * 7.3) % 3, lod = d2 < a0 ? 0 : d2 < a1 ? 1 : 2; p.tree[k][lod][v].add(a[i], .05, a[i + 1], r * 3.1, s * (ty ? .86 : .82)); }
+      if (ty < 2) { if (this.clear && d2 < 40000 && this.clear(a[i], a[i + 1])) continue; const k = ty ? 'park' : 'plane', v = Math.floor(r * 7.3) % 3, lod = d2 < a0 ? 0 : d2 < a1 ? 1 : 2; p.tree[k][lod][v].add(a[i], .05, a[i + 1], r * 3.1, s * (ty ? .86 : .82)); }
       else if (ty === 3) { if (d2 < 90000) p.signal.add(a[i], .13, a[i + 1], r, 1); }
       else if (ty === 4) { if (d2 < 32400) p.rail.add(a[i], 0, a[i + 1], r + Math.PI / 2, 1); }
       else if (ty === 5) { if (d2 < 62500) { p.wall.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); } }
@@ -60,7 +60,7 @@ export class Props {
       else if (ty === 9) { if (d2 < 14400) p.ubox.add(a[i], .13, a[i + 1], r, 1.25); }
       else if (ty === 8) { if (d2 < 40000) p.bush.add(a[i], -.75 * s, a[i + 1], r, s * .19); } } }
     for (const l of decks.lamps) { const d2 = (l[0] - x) ** 2 + (l[2] - z) ** 2; if (d2 < 48400) this.lamps.push(l[0], l[1], l[2], l[3]); if (d2 < 250000) p.lamp.add(l[0], l[1], l[2], l[3], 1); }
-    all.forEach(k => k.end()); this.signs && this.signs.update(x, z, fx, fz); return true;
+    all.forEach(k => k.end()); return true;
   }
 }
 /** Top-down light map: every lamp, shop front and headlight near the player is splatted into one texture. */
@@ -73,13 +73,3 @@ export class LocalLight {
   render(r, x, z, fill) { const s = 320 / 640; x = Math.round(x / s) * s; z = Math.round(z / s) * s; this.n = 0; fill((px, pz, rad, ang, cr, cg, cb, k) => { if (this.n >= this.N) return; const i = this.n++ * 4; this.a.array[i] = px; this.a.array[i + 1] = pz; this.a.array[i + 2] = rad; this.a.array[i + 3] = ang; this.c.array[i] = cr; this.c.array[i + 1] = cg; this.c.array[i + 2] = cb; this.c.array[i + 3] = k; }); this.g.instanceCount = this.n; this.a.needsUpdate = this.c.needsUpdate = true; this.m.uniforms.o.value.set(x, z); G.uLocal.value.set(x, z, 1 / this.size, 0); const t = r.getRenderTarget(); r.setRenderTarget(this.rt); r.setClearColor(0, 1); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(t); }
 }
 
-/** Vertical shop signs that stick out over the pavement. */
-export class Signs {
-  constructor(scene, tex, shops) {
-    const g = new T.BoxGeometry(.17, 3.1, .82); g.translate(0, 0, .72); const n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < u.count; i++) if (Math.abs(n.getX(i)) < .5) u.setXY(i, .04, .02);
-    const m = lit(new T.MeshStandardMaterial({ map: tex, roughness: .4 }), s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cell;varying float vC;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=vec2((floor(cell)+uv.x)/32.,1.-uv.y);vC=fract(cell);'); s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\nvarying float vC;').replace('#include <emissivemap_fragment>', 'float fl=vC>.93?step(.25,h21(vec2(floor(uTime*9.),vC))):1.;totalEmissiveRadiance+=diffuseColor.rgb*uNight*(1.1+vC*1.6)*fl*3.;'); }, 'vs');
-    this.P = new Pool(scene, [[g, m]], 420, true); this.P.ms[0].layers.enable(0); this.P.ms[0].userData.near = 1; this.c = new T.InstancedBufferAttribute(new Float32Array(420), 1); g.setAttribute('cell', this.c); this.grid = new Map(); const h = a => { a = Math.sin(a * 127.1 + 311.7) * 43758.5; return a - Math.floor(a); };
-    for (let i = 0; i < shops.length; i += 6) { const [x, z, nx, nz, L, sd] = shops.subarray(i, i + 6), k = Math.floor(L / 7.5), busy = x > -1500 && x < 1300 && z > -1700 && z < 700 ? .62 : .26; for (let j = 0; j < k; j++) { const r = h(x * 1.3 + z * .7 + j * 9.1); if (r > busy) continue; const o = ((j + .5) / k - .5) * L, X = x - nz * o, Z = z + nx * o, c = Math.floor(X / 60) + '_' + Math.floor(Z / 60); let l = this.grid.get(c); if (!l) this.grid.set(c, l = []); l.push([X, 5.3 + h(r * 77) * 1.7, Z, Math.atan2(nx, nz), Math.floor(h(r * 31) * 32) + h(r * 57) * .98, .8 + h(r * 13) * .45]); } }
-  }
-  update(x, z, fx, fz) { this.P.begin(); const cx = Math.floor(x / 60), cz = Math.floor(z / 60); for (let r = 0; r <= 4; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const l = this.grid.get((cx + i) + '_' + (cz + j)); if (l) for (const s of l) { const dx = s[0] - x, dz = s[2] - z, d = Math.hypot(dx, dz); if (d > 40 && dx * fx + dz * fz < d * .45) continue; const n = this.P.add(s[0], s[1], s[2], s[3], s[5]); if (n >= 0) this.c.array[n] = s[4]; } } this.P.end(); this.c.needsUpdate = true; }
-}
