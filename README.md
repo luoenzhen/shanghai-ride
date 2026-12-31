@@ -3,7 +3,7 @@
 Ride a bicycle through real central Shanghai, at sunrise or on a rainy night. Runs in the browser: **https://luoenzhen.github.io/shanghai-ride/**
 
 - Real streets, names, waterways, parks, bridges, elevated roads and building footprints from OpenStreetMap: about 106 km² from Zhongshan Park to Century Park.
-- Where OpenStreetMap has no building footprints, plausible blocks are generated, and most building heights are estimated from type and shape.
+- 68,000 buildings, every one from a mapped outline: OpenStreetMap first, then [3D-GloBFP](https://zenodo.org/records/15487037) (Che et al. 2024, CC BY 4.0), outlines traced from satellite images with an estimated height for each part. The satellite outlines are shifted locally to line up with OpenStreetMap, and their heights are corrected against buildings of known height. Roofs, materials and facade details are generated from size, type and district (`src/arch.js`, `src/relief.js`); they are typical of Shanghai, not surveyed. About twenty landmarks are modelled by hand in `src/landmarks.js`.
 - Four timed rides, free roam from any street, traffic with signals, pedestrians, English and Chinese.
 
 ## Controls

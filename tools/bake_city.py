@@ -136,9 +136,13 @@ for e in load("buildings"):
         if k: marks[k] = p
 custZones = unary_union([marks[k].buffer(6) for k in (1,2,3,4) if k in marks])
 parts = [r for r in raw if r[2]]; partT = STRtree([r[0] for r in parts])
-LJZ = (2550, 800)
+import buildings
+whole = [r for r in raw if not r[2] and buildings.SOLO.get(r[1].get("name")) in (11,12,13,17,19,21,23)]; wholeU = unary_union([r[0].buffer(1) for r in whole]); prepare(wholeU)
 B = []
 for p, t, ispart in raw:
+    if ispart and wholeU.contains(p.representative_point()): continue
+    if not ispart and any(r[0] is p for r in whole): B.append([p, t, ispart]); continue
+    if wholeU.contains(p): continue
     if p.centroid.within(custZones): continue
     if not ispart and p.area > 100:
         cover = sum(parts[i][0].intersection(p).area for i in partT.query(p) if parts[i][0].within(p.buffer(2)))
@@ -147,96 +151,8 @@ for p, t, ispart in raw:
 roadsB = [LineString(w.p) for w in flat if w.c <= 8]; roadBT = STRtree(roadsB); roadBW = [w for w in flat if w.c <= 8]
 prepare(asphU); prepare(waterU)
 res = []
-def simp(p):
-    q = p.simplify(0.35)
-    return q if q.is_valid and not q.is_empty and q.geom_type == "Polygon" else p
-def mrr(p):
-    r = p.minimum_rotated_rectangle
-    if r.geom_type != "Polygon": return 1, 1, 0
-    c = list(r.exterior.coords); a = math.dist(c[0],c[1]); b = math.dist(c[1],c[2])
-    return max(a,b), min(a,b), p.area/max(1,r.area)
-def style_height(p, t):
-    """Style: 0 lane house, 1 walk-up slab, 2 residential tower, 3 glass office, 4 commercial, 5 historic stone, 6 institutional, 7 shed"""
-    c = p.centroid; x, y = c.x, c.y; L, D, f = mrr(p); A = p.area; k = t.get("building",""); r = random.Random(int(x*7+y*13))
-    h = num(t.get("height")); lv = num(t.get("building:levels")); nm = t.get("name") or ""
-    if nm in KNOWN: h = KNOWN[nm]
-    if not h and lv: h = lv*(3.0 if k in ("apartments","residential","house") else 3.7)
-    dl = math.dist((x,y), LJZ); bund = 560 < x < 1290 and 250 < y < 1480; lz = dl < 1050 and x > 1880
-    fc = -4300 < x < -500 and -3300 < y < -300
-    if k in ("industrial","warehouse","transportation","roof","hut"): return 7, h or r.uniform(5,9)
-    if k in ("school","kindergarten","hospital","university","college","dormitory"): return 6, h or (r.choice([3,4,5,6])*3.6 if k != "hospital" else r.choice([5,8,12,16])*3.7)
-    if h:
-        s = 3 if h > 75 and k not in ("apartments","residential","house") else 2 if h > 30 and k in ("apartments","residential","house") else 5 if bund else 4 if h > 24 or k in ("commercial","retail","office","hotel") else 1 if h > 13 else 0
-        return s, h
-    if bund: return (5, r.choice([4,5,5,6,7])*4.2) if A > 260 else (0, r.choice([3,3,4])*3.4)
-    if lz and A > 900 and k not in ("apartments","residential"): return 3, r.uniform(90,190)
-    if k in ("apartments","residential") or (k == "yes" and 11 < D < 19 and L > 24 and f > .55):
-        if A < 170: return 0, r.choice([2,3,3])*3.1
-        if L/D > 2.1 or A < 330: return 1, r.choice([5,6,6,6,7])*2.95
-        return 2, r.choice([14,18,18,24,28,33])*2.95
-    if k == "house" or A < 240: return 0, r.choice([2,2,3,3])*3.2
-    if k in ("commercial","office","hotel"): return (3, r.uniform(60,150)) if 700 < A < 3500 and L/D < 2.6 else (4, r.choice([4,5,6,8])*4.2)
-    if k == "retail": return 4, r.choice([3,4,5])*4.4
-    if A > 1100 and L/D < 1.9 and f > .6 and r.random() < .4: return (3 if r.random() < .6 else 2), r.uniform(55,120)
-    if A > 700: return 4, r.choice([3,4,5,6])*4.1
-    if D < 13.5: return (0, 3*3.2) if fc or r.random() < .5 else (1, r.choice([4,5,6])*2.95)
-    return 4 if r.random() < .5 else 6, r.choice([3,4,5,6])*3.7
-trim = drop = 0
-for p, t, isp in B:
-    if t.get("building") == "roof" and not isp: continue
-    nm = t.get("name")
-    if asphU.intersects(p):
-        q = p.difference(asphU.intersection(p.buffer(1)).buffer(1.2))
-        if q.is_empty or q.area < p.area*.55: drop += 1; continue
-        if q.geom_type != "Polygon": q = max(q.geoms, key=lambda g: g.area)
-        p = q; trim += 1
-    p = simp(p)
-    if p.area < 9: continue
-    s, h = style_height(p, t)
-    if isp:
-        h = num(t.get("height")) or (num(t.get("building:levels")) or 3)*3.7
-        s = 3 if h > 60 else 4
-    mh = num(t.get("min_height")) or (num(t.get("building:min_level")) or 0)*3.6
-    if mh >= h: continue
-    res.append((p, s, float(h), float(mh), nm or "", CUSTOM.get(nm, 0) if CUSTOM.get(nm,0) >= 5 else 0))
-print("osm buildings", len(res), "trimmed", trim, "dropped on roads", drop)
-
-# ---------- plausible infill where OSM has no footprints ----------
-bt = STRtree([r[0] for r in res])
-rails = [LineString(line(e)).buffer(9) for e in load("points") if e["type"]=="way" and e.get("tags",{}).get("railway")=="rail"]
-blockAll = unary_union(rails+noFill+parks+grass+plaza+pitch).buffer(4).union(river.buffer(135))  # the riverside is open promenade
-fill = []
-for i in range(NX):
-    for j in range(NY):
-        b = box(X0+i*TS, Y0+j*TS, min(X1,X0+(i+1)*TS), min(Y1,Y0+(j+1)*TS)); bb = b.buffer(25)
-        near = [res[k][0] for k in bt.query(bb)]
-        obst = [asphU.intersection(bb).buffer(6.5), waterU.intersection(bb).buffer(16), blockAll.intersection(bb)] + [LineString(w.p).buffer(w.w/2+3) for w in ()]
-        free = b.difference(unary_union(obst+[g.buffer(11) for g in near])).buffer(-7).buffer(7)
-        for q in (free.geoms if hasattr(free,"geoms") else [free]):
-            if q.is_empty or q.area < 700: continue
-            idx = roadBT.nearest(q.centroid); l = roadsB[idx]; s = l.project(q.centroid); a = l.interpolate(max(0,s-8)); c = l.interpolate(s+8)
-            ang = math.degrees(math.atan2(c.y-a.y, c.x-a.x)); 
-            while ang > 45: ang -= 90
-            while ang < -45: ang += 90
-            r = random.Random(int(q.centroid.x)*31+int(q.centroid.y))
-            tower = q.area > 5000 and r.random() < .42
-            LL, DD, gx, gy = (27,19,44,46) if tower else (r.choice([38,48,56]),12,r.choice([7,9]),20)
-            u = affinity.rotate(q, -ang, origin=(0,0)); x0,y0,x1,y1 = u.bounds; prepare(u)
-            yy = y0+2
-            while yy+DD < y1:
-                xx = x0+2
-                while xx < x1-9:
-                    ok = False
-                    for LX in ((LL,) if tower else (LL, LL*.6, LL*.35)):
-                        c = box(xx,yy,xx+LX,yy+DD)
-                        if u.contains(c): ok = True; break
-                    if ok:
-                        h = r.choice([18,24,28,32])*2.95 if tower else r.choice([5,6,6,6])*2.95
-                        fill.append((affinity.rotate(c, ang, origin=(0,0)), 2 if tower else 1, h, 0., "", 0)); xx += LX+(gx-LX if tower else gx)
-                        if tower: xx = max(xx, c.bounds[2]+18)
-                    else: xx += 5
-                yy += gy if not tower else gy
-print("infill buildings", len(fill)); res += fill
+import buildings
+res = buildings.build(B, asphU, waterU, CUSTOM); seedOf = buildings.seeds(res, asphU)
 bt = STRtree([r[0] for r in res])
 
 # ---------- write buildings ----------
@@ -245,7 +161,7 @@ def ring(p):
     c = list(p.exterior.coords)[:-1]
     return c if p.exterior.is_ccw else c[::-1]
 out = bytearray(); names = []; cnt = 0
-for p, s, h, mh, nm, cu in res:
+for (p, s, h, mh, nm, cu), seed in zip(res, seedOf):
     c = ring(p)
     if len(c) > 250 or len(c) < 3: continue
     cx, cy = c[0]; fl = []
@@ -258,7 +174,7 @@ for p, s, h, mh, nm, cu in res:
         fl.append(f)
     off = [(round((x-cx)*50), round((y-cy)*50)) for x,y in c]
     if any(abs(v) > 32700 for o in off for v in o): continue
-    out += struct.pack("<iiHHBBBB", round((cx-X0)*100), round((cy-Y0)*100), min(65535,round(h*20)), round(mh*20), s, len(c), cu, rnd.randrange(256))
+    out += struct.pack("<iiHHBBBB", round((cx-X0)*100), round((cy-Y0)*100), min(65535,round(h*20)), round(mh*20), s, len(c), cu, seed)
     out += b"".join(struct.pack("<hh",*o) for o in off) + bytes(fl)
     out += b"\0"*((4-len(fl)%4)%4); cnt += 1
 open(OUT+"/buildings.bin","wb").write(struct.pack("<I",cnt)+out); print("buildings.bin", len(out)//1024, "KB", cnt)

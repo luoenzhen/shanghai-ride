@@ -30,7 +30,7 @@ def gcj2wgs(lon,lat):   # undo the Chinese map offset
 units = {}; out = []; miss = 0; SEEN = collections.defaultdict(list)
 def edges(k):
     p = res[k][0]; c = list(p.exterior.coords)[:-1]; c = c if p.exterior.is_ccw else c[::-1]; return [(a,b) for a,b in zip(c,c[1:]+c[:1]) if math.dist(a,b) > 3]
-SH = {0:2.86,1:2.96,2:3.66,3:3.7,4:4.06,5:4.16,6:3.5,7:3.2}
+SH = {8:3.06,9:3.66,0:2.86,1:2.96,2:3.66,3:3.7,4:4.06,5:4.16,6:3.5,7:3.2}
 rank = lambda e: 0 if "shop" in e["tags"] else 1 if e["tags"].get("amenity") in ("restaurant","cafe","bank","fast_food","bar") else 2
 def clean(nm, en=""):
     nm = nm.strip(); m = re.match(r"^(.*?)\s*[（(]([^()（）]*)[)）]?\s*(.*)$", nm)
