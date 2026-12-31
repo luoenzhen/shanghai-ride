@@ -17,3 +17,7 @@ Ride a bicycle through real central Shanghai, at sunrise or on a rainy night. Ru
 - Skies and scanned materials: [Poly Haven](https://polyhaven.com) (CC0). People: [MakeHuman](http://www.makehumancommunity.org) system assets (CC0).
 - [three.js](https://threejs.org) and [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Fonts: Instrument Sans and Noto Serif SC (OFL).
 - Shops and house numbers: OpenStreetMap (ODbL) and [Overture Maps](https://overturemaps.org) places (CDLA-Permissive-2.0, with Foursquare data under Apache-2.0). Positions are cross-checked against each street address. Fronts with no known shop are left blank. Motion capture: [CMU Graphics Lab](http://mocap.cs.cmu.edu). The riding game [Down the Wall](https://anstap-ride.pages.dev/) was the inspiration.
+
+## Checking the rules
+
+`tests/run.sh <runner>` rides blindly around five places and counts any time the rider or a pedestrian crosses a wall, or a pedestrian stands on a road. All three counts should be 0.
