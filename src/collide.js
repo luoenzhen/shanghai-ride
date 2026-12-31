@@ -18,7 +18,7 @@ export function blocker(a, x, z, yaw, list, pad = .05) {
 /** The space taken by the player: the machine, tilted or lying on its side, and the person when not in the saddle. */
 export function playerBodies(p) {
   const S = Math.sin(p.yaw), C = Math.cos(p.yaw), l = Math.sin(p.lean) * .55, w = .36 + Math.abs(Math.sin(p.lean)) * .30, o = [{ x: p.x - C * l + S * .04, z: p.z + S * l + C * .04, y: p.y, yaw: p.yaw, hl: .90, hw: w, v: p.v, own: p, me: 1 }];
-  if (p.mode !== 'ride') { const a = p.av, down = p.mode === 'fall' || p.mode === 'getup'; o.push({ x: a.x, z: a.z, y: a.y, yaw: a.yaw, hl: down ? .85 : .25, hw: down ? .34 : .28, v: 0, own: p, me: 1 }); } return o;
+  if (p.mode !== 'ride') { const a = p.av, down = p.mode === 'fall' || p.mode === 'getup'; const f = down ? .6 : 0; o.push({ x: a.x + Math.sin(a.yaw) * f, z: a.z + Math.cos(a.yaw) * f, y: a.y, yaw: a.yaw, hl: down ? .80 : .25, hw: down ? .34 : .28, v: 0, own: p, me: 1 }); } return o;
 }
 export const along = (o, S, C) => o.v ? o.v * (Math.sin(o.yaw) * S + Math.cos(o.yaw) * C) : 0;
 export { clamp };
