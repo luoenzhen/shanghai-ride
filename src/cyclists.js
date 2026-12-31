@@ -112,7 +112,7 @@ export class Cyclists {
       if (this.night && c.cape) { const p = this.cape(c, D, clip); tint(p, p.mat(H), c.cape); }
       if (d < 130 && c.y < 1.5) this.lights.push(c);
     }
-    for (const c of this.stand?.() || []) { const d = Math.hypot(c.x - cam.x, c.z - cam.z); if (d > 90) continue; this.e.set(0, c.yaw, c.lean, 'YXZ'); M.makeRotationFromEuler(this.e).setPosition(c.x, c.y, c.z); const pl = this.P[c.type], l = c.type === 'bike' ? BIKE : EBIKE, tn = l[c.c * l.length | 0]; let n = -1; if (d < near) { n = pl[0].mat(M); tint(pl[0], n, tn); if (n >= 0) { const S = SPEC[c.type]; for (const h of [S.f, S.r]) { B.makeTranslation(...h).premultiply(M); this.W[c.type].mat(B); } if (c.type === 'bike') { B.makeTranslation(...S.c).premultiply(M); this.crank.mat(B); } } } if (n < 0) { n = pl[1].mat(M); tint(pl[1], n, tn); } if (c.del && c.type === 'ebike') { tint(this.box, this.box.mat(M), BOX[c.del]); this.lab[c.del].mat(M); } }
+    for (const c of this.stand?.() || []) { const d = Math.hypot(c.x - cam.x, c.z - cam.z); if (d > 90) continue; this.e.set(0, c.yaw, c.lean, 'YXZ'); M.makeRotationFromEuler(this.e).setPosition(c.x, c.y, c.z); const pl = this.P[c.type], l = c.type === 'bike' ? BIKE : EBIKE, tn = l[c.c * l.length | 0]; let n = -1; if (d < near * .5) { n = pl[0].mat(M); tint(pl[0], n, tn); if (n >= 0) { const S = SPEC[c.type]; for (const h of [S.f, S.r]) { B.makeTranslation(...h).premultiply(M); this.W[c.type].mat(B); } if (c.type === 'bike') { B.makeTranslation(...S.c).premultiply(M); this.crank.mat(B); } } } if (n < 0) { n = pl[1].mat(M); tint(pl[1], n, tn); } if (c.del && c.type === 'ebike') { tint(this.box, this.box.mat(M), BOX[c.del]); this.lab[c.del].mat(M); } }
     for (const p of [...this.all, ...this.capes.values()]) p.end();
   }
 }

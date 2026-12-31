@@ -101,7 +101,7 @@ export class Traffic {
       // bends: slow enough to hold the lane
       for (let k = 1, q = L - c.s; k < P.length && q < 45; k++) { if (P[k].bend > .22) lim = Math.min(lim, Math.sqrt((c.slow ? 9 : 17) / Math.max(.45, P[k].bend) + Math.max(0, q - 4 - c.hl) * 4)); if (P[k + 1]) q += Math.hypot(P[k + 1].x - P[k].x, P[k + 1].z - P[k].z); }
       // everything solid along the way
-      const reach = c.n * STEP + c.hl + 7; for (const b of all) {
+      const reach = c.n * STEP + c.hl + 7, rest = d > 95 && (c.tk = ((c.tk ?? c.id) + 1) % 4) && c.lim0 !== undefined; if (rest) { lim = Math.min(lim, c.lim0); c.why = c.why0; } const lim1 = lim; if (!rest) for (const b of all) {
         if (b === c) continue; const ax = b.x - c.x, az = b.z - c.z; if (Math.abs(ax) > reach || Math.abs(az) > reach || Math.abs(b.y - c.y) > 2.2) continue; if (ax * fx + az * fz < -c.hl - b.hl - 1) continue; const bS = Math.sin(b.yaw), bC = Math.cos(b.yaw), face = bS * fx + bC * fz, pad = b.path && b.hl > 1.2 ? face < -.7 ? .08 : .2 : .38; let hit = -1;
         for (let k = 1; k < c.n; k++) { const o = k * 4; if (depth(S[o], S[o + 1], S[o + 2], S[o + 3], c.hl, c.hw + pad, b.x, b.z, bS, bC, b.hl, b.hw)) { hit = k; break; } }
         if (hit >= 0) { const gap = hit * STEP - STEP - (b.hl > 1.2 ? 1.1 : 1.3), o = hit * 4, va = Math.max(0, along(b, S[o + 2], S[o + 3])), l = gap < .25 ? 0 : Math.min(c.cruise, va + gap * .6); if (l < lim) { lim = l; c.why = b; } if (va < c.cruise - 2.5 && (!slow || hit < sd)) { slow = b; sd = hit; } continue; }
@@ -109,6 +109,7 @@ export class Traffic {
         if (b.sam && b.v > .4 && c.wait < 7 && !far && face < .8) for (let k = 1; k < c.n; k++) { const t = k * STEP / Math.max(c.v, 3), j = Math.round(t * b.v / STEP); if (j >= b.n) break; const o = k * 4, q = j * 4; if (!depth(S[o], S[o + 1], S[o + 2], S[o + 3], c.hl + .5, c.hw + .15, b.sam[q], b.sam[q + 1], b.sam[q + 2], b.sam[q + 3], b.hl + .5, b.hw + .15)) continue; const mine = k * STEP, their = j * STEP; if (their < mine - 1.5 || (their < mine + 1.5 && b.id < c.id)) lim = Math.min(lim, Math.max(0, (mine - 4 - c.hl) * .55)); break; }
         else if (b.v > .6 && !b.sam && face < .75 && c.wait < 9) for (let k = 1; k < c.n; k++) { const t = k * STEP / Math.max(c.v, 3); if (t > 3) break; const o = k * 4; if (depth(S[o], S[o + 1], S[o + 2], S[o + 3], c.hl, c.hw + .5, b.x + bS * b.v * t, b.z + bC * b.v * t, bS, bC, b.hl + .5, b.hw)) { lim = Math.min(lim, Math.max(0, (k * STEP - 3) * .6)); break; } }
       }
+      if (!rest) { c.lim0 = lim < lim1 ? lim : 99; c.why0 = c.why; }
       if (c.wh === 3 && c.hl > 5) { // pull up at the stops along the kerb
         if (c.dwell > 0) { c.dwell -= dt; lim = 0; } else for (const e of this.stops || []) { if (c.done === e.o.i) continue; const dx = e.x - c.x, dz = e.z - c.z, f = dx * fx + dz * fz, s = -dx * fz + dz * fx; if (f > -2 && f < 30 && s > 0 && s < 9.5) { const gap = f - 1; if (gap < .8 && c.v < 1.6) { c.dwell = 7 + this.r() * 6; c.done = e.o.i; } else lim = Math.min(lim, Math.max(.9, gap * .42)); break; } } }
       // pull out round something slow or standing, and back in once past it
