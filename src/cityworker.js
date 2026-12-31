@@ -2,15 +2,16 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { frame, cover, roofOf, pitched, chinese, inset, FULL, inPoly } from './arch.js';
 import { detail } from './relief.js';
+class Grow { constructor(A) { this.A = A; this.a = new A(6144); this.length = 0; } push(a, b, c, d, e, f) { const n = arguments.length, o = this.length; if (o + n > this.a.length) { const t = new this.A(Math.ceil(this.a.length * 1.6)); t.set(this.a); this.a = t; } const q = this.a; q[o] = a; q[o + 1] = b; q[o + 2] = c; if (n > 3) q[o + 3] = d; if (n > 4) { q[o + 4] = e; q[o + 5] = f; } this.length = o + n; } done() { const r = this.a.slice(0, this.length); this.a = null; return r; } }
 const CELL = 48, recs = [], cells = new Map(); let ready = null;
 const near = (x, y) => { const out = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) out.push(...(cells.get((Math.floor(x / CELL) + i) + '_' + (Math.floor(-y / CELL) + j)) || [])); return out; };
 self.onmessage = async e => {
   if (e.data.cell) { const [i, j] = e.data.cell, r = detail((cells.get(i + '_' + j) || []).map(k => recs[k]), e.data.lod, k => near(k[0], k[1]).map(q => recs[q])); self.postMessage({ cell: e.data.cell, lod: e.data.lod, r }, r ? [r.p.buffer, r.n.buffer, r.c.buffer, r.u.buffer, r.i.buffer] : []); return; }
-  const { url, meta } = e.data; let b = await (await fetch(url)).arrayBuffer(); const h = new Uint8Array(b, 0, 2);
+  const { url, meta, lite } = e.data, WS = lite ? 50 : 1; let b = await (await fetch(url)).arrayBuffer(); const h = new Uint8Array(b, 0, 2);
   if (h[0] === 31 && h[1] === 139) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const d = new DataView(b), n = d.getUint32(0, true), CH = 700, nx = Math.ceil((meta.x1 - meta.x0) / CH), ny = Math.ceil((meta.y1 - meta.y0) / CH);
   const ch = new Map(), seg = [], shops = [], lm = {};
-  const chunk = (x, y) => { const k = Math.min(nx - 1, Math.max(0, Math.floor((x - meta.x0) / CH))) + nx * Math.min(ny - 1, Math.max(0, Math.floor((y - meta.y0) / CH))); let c = ch.get(k); if (!c) ch.set(k, c = { p: [], n: [], w: [], s: [], i: [], hm: 0 }); return c; };
+  const chunk = (x, y) => { const k = Math.min(nx - 1, Math.max(0, Math.floor((x - meta.x0) / CH))) + nx * Math.min(ny - 1, Math.max(0, Math.floor((y - meta.y0) / CH))); let c = ch.get(k); if (!c) ch.set(k, c = { p: new Grow(Float32Array), n: new Grow(Int8Array), w: new Grow(lite ? Int16Array : Float32Array), s: new Grow(Uint8Array), i: new Grow(Uint32Array), hm: 0 }); return c; };
   let o = 4;
   for (let k = 0; k < n; k++) {
     const ax = d.getInt32(o, true) / 100 + meta.x0, ay = d.getInt32(o + 4, true) / 100 + meta.y0, H = d.getUint16(o + 8, true) / 20, M = d.getUint16(o + 10, true) / 20, st = d.getUint8(o + 12), nv = d.getUint8(o + 13), cu = d.getUint8(o + 14), sd = d.getUint8(o + 15); o += 16;
@@ -18,7 +19,7 @@ self.onmessage = async e => {
     const F = new Uint8Array(b, o, nv); o += nv + (4 - nv % 4) % 4;
     if (cu) lm[cu] = { P, H, sd };
     const c = chunk(ax, ay); c.hm = Math.max(c.hm, H);
-    const vert = (x, y, z, nx_, ny_, nz_, u, L, fl, roof) => { c.p.push(x, y, z); c.n.push(nx_ * 127, ny_ * 127, nz_ * 127, 0); c.w.push(u, L, M, H); c.s.push(st + (roof << 4), sd, fl, 0); return c.p.length / 3 - 1; };
+    const vert = (x, y, z, nx_, ny_, nz_, u, L, fl, roof) => { c.p.push(x, y, z); c.n.push(nx_ * 127, ny_ * 127, nz_ * 127, 0); c.w.push(u * WS, L * WS, M * WS, H * WS); c.s.push(st + (roof << 4), sd, fl, 0); return c.p.length / 3 - 1; };
     const f = frame(P), R = nv < 41 && M < .1 && st !== 2 && st !== 3 && st !== 4 ? cover(f) : null, rf = roofOf(st, sd, H, M, f, R, nv), { ux, uy, s0, s1, t0, t1, area } = f, a0 = f.o, wd = Math.min(s1 - s0, t1 - t0);
     recs.push({ P, H, M, st, sd, F, cu }); { const gk = Math.floor(ax / CELL) + '_' + Math.floor(-ay / CELL); let l = cells.get(gk); if (!l) cells.set(gk, l = []); l.push(recs.length - 1); }
     let parapet = rf.k === 'flat' && st !== 7 && M < 1 && nv < 40 && area > 46 ? (st === 5 || st === 9 ? 1.15 : .9) : 0;  const top = H + parapet;
@@ -27,7 +28,7 @@ self.onmessage = async e => {
       if (M < 3) seg.push(a[0], -a[1], q[0], -q[1]); if (FULL.has(cu)) continue;
       const v0 = vert(a[0], M, -a[1], nx_, 0, -ny_, 0, L, F[i], 0), v1 = vert(q[0], M, -q[1], nx_, 0, -ny_, L, L, F[i], 0), v2 = vert(q[0], top, -q[1], nx_, 0, -ny_, L, L, F[i], 0), v3 = vert(a[0], top, -a[1], nx_, 0, -ny_, 0, L, F[i], 0);
       c.i.push(v0, v1, v2, v0, v2, v3);
-      if (parapet && L > 1.5) { const w0 = vert(a[0] - nx_ * .3, H, -(a[1] - ny_ * .3), -nx_, 0, ny_, 0, L, 0, 2), w1 = vert(q[0] - nx_ * .3, H, -(q[1] - ny_ * .3), -nx_, 0, ny_, L, L, 0, 2), w2 = vert(q[0] - nx_ * .3, top, -(q[1] - ny_ * .3), -nx_, 0, ny_, L, L, 0, 2), w3 = vert(a[0] - nx_ * .3, top, -(a[1] - ny_ * .3), -nx_, 0, ny_, 0, L, 0, 2); c.i.push(w1, w0, w3, w1, w3, w2); const t0_ = vert(a[0], top, -a[1], 0, 1, 0, 0, L, 0, 2), t1_ = vert(q[0], top, -q[1], 0, 1, 0, L, L, 0, 2), t2_ = vert(q[0] - nx_ * .3, top, -(q[1] - ny_ * .3), 0, 1, 0, L, L, 0, 2), t3_ = vert(a[0] - nx_ * .3, top, -(a[1] - ny_ * .3), 0, 1, 0, 0, L, 0, 2); c.i.push(t0_, t1_, t2_, t0_, t2_, t3_); }
+      if (parapet && L > 1.5 && !lite) { const w0 = vert(a[0] - nx_ * .3, H, -(a[1] - ny_ * .3), -nx_, 0, ny_, 0, L, 0, 2), w1 = vert(q[0] - nx_ * .3, H, -(q[1] - ny_ * .3), -nx_, 0, ny_, L, L, 0, 2), w2 = vert(q[0] - nx_ * .3, top, -(q[1] - ny_ * .3), -nx_, 0, ny_, L, L, 0, 2), w3 = vert(a[0] - nx_ * .3, top, -(a[1] - ny_ * .3), -nx_, 0, ny_, 0, L, 0, 2); c.i.push(w1, w0, w3, w1, w3, w2); const t0_ = vert(a[0], top, -a[1], 0, 1, 0, 0, L, 0, 2), t1_ = vert(q[0], top, -q[1], 0, 1, 0, L, L, 0, 2), t2_ = vert(q[0] - nx_ * .3, top, -(q[1] - ny_ * .3), 0, 1, 0, L, L, 0, 2), t3_ = vert(a[0] - nx_ * .3, top, -(a[1] - ny_ * .3), 0, 1, 0, 0, L, 0, 2); c.i.push(t0_, t1_, t2_, t0_, t2_, t3_); }
       if (M < 3) { if (F[i] === 1 && L > 4 && st !== 7) shops.push((a[0] + q[0]) / 2, -(a[1] + q[1]) / 2, nx_, -ny_, L, sd + st * 256); }
     }
     if (FULL.has(cu)) continue;
@@ -51,7 +52,7 @@ self.onmessage = async e => {
       }
     }
   }
-  const out = [], tf = []; for (const [k, c] of ch) { const r = { p: new Float32Array(c.p), n: new Int8Array(c.n), w: new Float32Array(c.w), s: new Uint8Array(c.s), i: new Uint32Array(c.i) }; out.push(r); tf.push(r.p.buffer, r.n.buffer, r.w.buffer, r.s.buffer, r.i.buffer); }
+  const out = [], tf = []; for (const [k, c] of ch) { const r = { p: c.p.done(), n: c.n.done(), w: c.w.done(), s: c.s.done(), i: c.i.done() }; out.push(r); tf.push(r.p.buffer, r.n.buffer, r.w.buffer, r.s.buffer, r.i.buffer); }
   // wall segments in a 16 m hash grid
   const S = new Float32Array(seg), GS = 16, gx = Math.ceil((meta.x1 - meta.x0) / GS) + 1, gz = Math.ceil((meta.y1 - meta.y0) / GS) + 1, X0 = meta.x0, Z0 = -meta.y1, cnt = new Uint32Array(gx * gz + 1), each = f => { for (let i = 0; i < S.length; i += 4) { const xa = Math.max(0, Math.floor((Math.min(S[i], S[i + 2]) - .6 - X0) / GS)), xb = Math.min(gx - 1, Math.floor((Math.max(S[i], S[i + 2]) + .6 - X0) / GS)), za = Math.max(0, Math.floor((Math.min(S[i + 1], S[i + 3]) - .6 - Z0) / GS)), zb = Math.min(gz - 1, Math.floor((Math.max(S[i + 1], S[i + 3]) + .6 - Z0) / GS)); for (let x = xa; x <= xb; x++) for (let z = za; z <= zb; z++) f(x + z * gx, i); } };
   each(k => cnt[k + 1]++); for (let i = 0; i < gx * gz; i++) cnt[i + 1] += cnt[i]; const fillp = cnt.slice(), idx = new Uint32Array(cnt[gx * gz]); each((k, i) => idx[fillp[k]++] = i);

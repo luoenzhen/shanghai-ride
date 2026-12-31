@@ -1,6 +1,7 @@
 import { S123 } from './arch.js';
 import * as T from 'three';
 import { lit } from './shading.js';
+import { LITE } from './util.js';
 const V = /* glsl */`
 attribute vec4 aWall; attribute vec4 aSt; varying vec4 vWall; varying vec3 vP; flat varying vec4 vSt; varying vec3 vWN;`;
 const F = /* glsl */`
@@ -107,7 +108,7 @@ export function facadeMaterial(wc, wn) {
   const m = new T.MeshStandardMaterial({ roughness: .8, metalness: 0 });
   return lit(m, s => {
     const st = new T.DataTexture(S123, 256, 1, T.RGBAFormat, T.FloatType); st.needsUpdate = true; Object.assign(s.uniforms, { tWC: { value: wc }, tWN: { value: wn }, tSeed: { value: st } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall=aWall;vSt=aSt;vP=(modelMatrix*vec4(position,1.)).xyz;vWN=normal;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall=aWall' + (LITE ? '*.02' : '') + ';vSt=aSt;vP=(modelMatrix*vec4(position,1.)).xyz;vWN=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + F)
       .replace('#include <map_fragment>', /* glsl */`
         if(opened(gWP,.8))discard;

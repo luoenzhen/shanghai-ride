@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lit } from './shading.js';
-import { wrap } from './util.js';
+import { wrap, sheet } from './util.js';
 const ZH = '"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC","Heiti SC",sans-serif', LA = 'Arial,"Helvetica Neue",Helvetica,sans-serif';
 const COLS = 4, CW = 512, PH = 154, BH = 288, NP = 20, NB = 12, AW = 2048, AH = 5 * PH + 3 * BH; // atlas: 20 plates, then 12 boards
 /** "Middle Xizang Road" -> "Xizang Rd.(M)", as printed on the plates. */
@@ -11,7 +11,7 @@ export function plateLatin(en) { let s = en.trim(); const m = s.match(/^(Middle|
 const DIR = { N: '北', S: '南', E: '东', W: '西' };
 export class RoadSigns {
   constructor(scene, graph, ground, shops) {
-    Object.assign(this, { g: graph, ground, shops }); this.cv = document.createElement('canvas'); this.cv.width = AW; this.cv.height = AH; this.c = this.cv.getContext('2d'); this.tex = new T.CanvasTexture(this.cv); this.tex.colorSpace = T.SRGBColorSpace; this.tex.anisotropy = 16; this.tex.flipY = false; this.tex.generateMipmaps = true; this.tex.minFilter = T.LinearMipmapLinearFilter;
+    Object.assign(this, { g: graph, ground, shops }); this.cv = document.createElement('canvas'); this.c = sheet(this.cv, AW, AH); this.tex = new T.CanvasTexture(this.cv); this.tex.colorSpace = T.SRGBColorSpace; this.tex.anisotropy = 16; this.tex.flipY = false; this.tex.generateMipmaps = true; this.tex.minFilter = T.LinearMipmapLinearFilter;
     // painted aluminium with retro-reflective film: it answers headlights and lamps at night
     this.face = lit(new T.MeshStandardMaterial({ map: this.tex, roughness: .42, metalness: 0 }), s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*uNight*.85;'); }, 'rsf'); this.metal = lit(new T.MeshStandardMaterial({ color: 0x9a9da0, roughness: .42, metalness: .75 }), null, 'rsm'); this.back = lit(new T.MeshStandardMaterial({ color: 0x8f9396, roughness: .5, metalness: .5 }), null, 'rsb');
     const post = mergeGeometries([new T.CylinderGeometry(.045, .05, 2.34, 16).translate(0, 1.17, 0), new T.CylinderGeometry(.115, .05, .15, 20).translate(0, 2.405, 0), new T.CylinderGeometry(.12, .12, .02, 20).translate(0, 2.49, 0), new T.CylinderGeometry(.085, .1, .05, 16).translate(0, .025, 0)]);

@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lit } from './shading.js';
+import { LITE } from './util.js';
 const V3 = T.Vector3;
 /** Stack of outlines -> wall geometry the facade shader understands. */
 function loft(rings, st, sd, H, smooth = false, cap = true) {
@@ -15,7 +16,7 @@ function loft(rings, st, sd, H, smooth = false, cap = true) {
     const q = [v(rings[k][i], na.toArray(), ua, L), v(rings[k][j], nb.toArray(), ub, L), v(rings[k + 1][j], nb.toArray(), ub, L), v(rings[k + 1][i], na.toArray(), ua, L)]; X.push(q[0], q[1], q[2], q[0], q[2], q[3]);
   }
   if (cap) { const r = rings[rings.length - 1], c = r.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n, a[2] + p[2] / n], [0, 0, 0]), c0 = v(c, [0, 1, 0], 0, 1, 1); const q = r.map(p => v(p, [0, 1, 0], p[0], p[2], 1)); for (let i = 0; i < n; i++) X.push(c0, q[i], q[(i + 1) % n]); }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(N), 4, true)); g.setAttribute('aWall', new T.Float32BufferAttribute(W, 4)); g.setAttribute('aSt', new T.BufferAttribute(new Uint8Array(S), 4)); g.setIndex(X); return g;
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(N), 4, true)); g.setAttribute('aWall', LITE ? new T.BufferAttribute(new Int16Array(W.map(x => x * 50)), 4) : new T.Float32BufferAttribute(W, 4)); g.setAttribute('aSt', new T.BufferAttribute(new Uint8Array(S), 4)); g.setIndex(X); return g;
 }
 const ring = (n, f, y) => [...Array(n)].map((_, i) => { const a = -i / n * Math.PI * 2, [r, da = 0] = [].concat(f(i / n * Math.PI * 2)); return [Math.cos(a + da) * r, typeof y === 'function' ? y(i / n * Math.PI * 2) : y, Math.sin(a + da) * r]; });
 const rect = (w, d, y, a = 0, notch = 0) => { const p = notch ? [[w, -d + notch], [w, d - notch], [w - notch, d - notch], [w - notch, d], [-w + notch, d], [-w + notch, d - notch], [-w, d - notch], [-w, -d + notch], [-w + notch, -d + notch], [-w + notch, -d], [w - notch, -d], [w - notch, -d + notch]] : [[w, -d], [w, d], [-w, d], [-w, -d]]; const c = Math.cos(a), s = Math.sin(a); return p.reverse().map(([x, z]) => [x * c - z * s, y, x * s + z * c]); };

@@ -59,3 +59,7 @@ An order starts at a mapped restaurant and ends at a mapped house number (`newOr
 ## Checking the rules
 
 `tests/run.sh <runner>` rides blindly around five places and counts any time the rider or a pedestrian crosses a wall, or a pedestrian stands on a road. All three counts should be 0.
+
+## Phones and tablets
+
+Browsers on phones close a page that takes too much memory, so touch devices get a lighter build of the same city (`LITE` in `src/util.js`): half-size pictures from `site/assets/lite` (made by `tools/lite.py`; run it again after changing any texture), compact building walls, and copies dropped once the graphics chip has them. If the browser still closes the page, the next visit asks for less. Add `?lite` to try it on a computer, `?full` to turn it off. `node tests/phone_memory.cjs` measures it.
