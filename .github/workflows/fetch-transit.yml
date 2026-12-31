@@ -1,0 +1,15 @@
+name: Fetch open data (metro and bus routes)
+on:
+  workflow_dispatch:
+  push:
+    paths: [tools/fetch_transit.py, .github/workflows/fetch-transit.yml]
+permissions: {contents: write}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/fetch_transit.py raw
+      - run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git checkout --orphan raw-transit; git rm -rq --cached .; git add -f raw; git commit -qm "Metro and bus routes"; git push -f origin raw-transit
