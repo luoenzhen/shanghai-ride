@@ -18,6 +18,19 @@ bpy.ops.object.mode_set(mode="OBJECT")
 for o in H:
     bpy.context.view_layer.objects.active = o; m = next(m for m in o.modifiers if m.type=="ARMATURE"); bpy.ops.object.modifier_copy(modifier=m.name); bpy.ops.object.modifier_apply(modifier=m.name)
 bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="POSE"); bpy.ops.pose.armature_apply(); bpy.ops.object.mode_set(mode="OBJECT")
+# drape the jacket and jeans in the riding pose, then carry the folds back to the rest pose
+import json, numpy as np
+from mathutils import Quaternion
+from cloth import *
+import people_util as PU
+YUP = np.array([[1,0,0],[0,0,1],[0,-1,0]],float); PO = json.load(open("/home/claude/w/pose_out.json")); D = {k: YUP.T @ np.array(Quaternion((q[3],q[0],q[1],q[2])).to_matrix()) @ YUP for k,q in PO.items()}
+PU.set_world(rig, D); body = next(o for o in H if o.name == "Human"); suit = next(o for o in H if "casualsuit" in o.name); Bz = {x.name: x.head_local for x in rig.data.bones}
+def pin(rest, o):
+    z = rest[:,2]; ln = lambda a,b,x: np.clip((x-a)/(b-a),0,1); w = np.zeros(len(z)); w[z > Bz["neck_01"].z-.02] = 1; w = np.maximum(w, np.clip(1-np.abs(z-(Bz["pelvis"].z+.075))/.05,0,1)*.9); w = np.maximum(w, np.clip(1-(z-.075)/.05,0,1)*.7); w = np.maximum(w, ln(Bz["neck_01"].z-.11,Bz["neck_01"].z-.02,z)*.6); a = np.abs(rest[:,0]) > abs(Bz["hand_l"].x)-.035; w[a] = np.maximum(w[a],.8); back = (rest[:,1] > .03)&(z > .98)&(np.abs(rest[:,0]) < .15); w[back] = np.maximum(w[back],.5); return np.maximum(w,.04)
+drape(suit, rig, body, sub=2, frames=24, loose=.03, pin=pin, stiff=11.)
+bpy.context.view_layer.objects.active = body; sm = body.modifiers.new("s","SUBSURF"); sm.levels = 1; bpy.ops.object.modifier_move_to_index(modifier="s",index=0); bpy.ops.object.modifier_apply(modifier="s")
+for o in H:
+    for p in o.data.polygons: p.use_smooth = True
 M = mats(); shell = mat("helmet",(.78,.77,.73),.32); dark = mat("padding",(.02,.02,.022),.8); bagm = mat("bag",(.36,.19,.035),.8); strap = mat("strap",(.02,.02,.022),.85); refl = mat("reflective",(.75,.76,.78),.35)
 def group(o, bone):
     g = o.vertex_groups.new(name=bone); g.add(range(len(o.data.vertices)), 1., "REPLACE"); m = o.modifiers.new("Armature","ARMATURE"); m.object = rig; o.parent = rig
@@ -54,6 +67,12 @@ for s in (1,-1):
     bp.append(rbox(c0+V((s*.136,.0,-.05)), (.012,.09,.16), bagm, .006))
 bp.append(tube([c0+V((-.03,-.03,.225)), c0+V((-.02,-.03,.262)), c0+V((.02,-.03,.262)), c0+V((.03,-.03,.225))], .006, strap, 8, sm=5))
 bag = join(bp, "backpack"); group(bag, "spine_03")
+# soft fabric bulges on the bag so it does not look like a box
+for v in bag.data.vertices:
+    n = v.normal; q = v.co; k = math.sin(q.x*31+q.z*9)*math.sin(q.z*24-q.x*6)+.5*math.sin(q.z*57+q.x*21)*math.sin(q.x*49); v.co += n*.0021*k
+PU.shade([body,suit,next(o for o in H if "shoes" in o.name),next(o for o in H if "short04" in o.name),hel,bag], rig)
+for pb in rig.pose.bones: pb.matrix_basis = Matrix.Identity(4)
+bpy.context.view_layer.update()
 B = build()
 bpy.ops.wm.save_as_mainfile(filepath="/home/claude/w/rider2.blend")
 if "render" in sys.argv:
@@ -73,9 +92,9 @@ if "export" in sys.argv:
                     if "diffuse" in im.name and (gain != 1 or sat != 1):
                         a = np.array(im.pixels[:]).reshape(-1,4); g = a[:,:3].mean(1,keepdims=True); a[:,:3] = np.clip((g+(a[:,:3]-g)*sat)*gain,0,1); im.pixels[:] = a.ravel()
                     im.pack()
-    for o in H: tex(o, 1024 if "casual" in o.name or "." not in o.name else 512, .55 if "shoes" in o.name else 1., .1 if "shoes" in o.name else 1.)
+    for o in H: tex(o, 2048 if "casual" in o.name else 1024 if "." not in o.name else 512, .55 if "shoes" in o.name else 1., .1 if "shoes" in o.name else 1.)
     def ex(obs, f, **k):
         for x in bpy.context.selected_objects: x.select_set(False)
         for o in obs: o.select_set(True)
-        bpy.ops.export_scene.gltf(filepath=f, use_selection=True, export_format="GLB", export_image_format="WEBP", export_image_quality=85, export_apply=False, export_animations=False, **k)
+        bpy.ops.export_scene.gltf(filepath=f, use_selection=True, export_format="GLB", export_image_format="WEBP", export_image_quality=85, export_apply=False, export_animations=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True, **k)
     ex([rig,hel,bag]+H, "../site/assets/rider.glb"); ex(B, "../site/assets/bike.glb")
