@@ -15,7 +15,7 @@ for i,a in enumerate([("red_brick_03",dict(gain=1.05)),("brick_wall_09",dict(tin
     ("rectangular_facade_tiles",dict(tint=(.60,.55,.49),contrast=1.6)),("granite_wall",dict(tint=(.60,.555,.49),sat=.45)),("bitumen",dict(tint=(.30,.30,.31))),("roof_tiles_14",dict(tint=(.27,.27,.28),sat=.35)),("clay_roof_tiles_02",dict(tint=(.46,.22,.14),sat=.8)),("painted_metal_shutter",{}),("grey_plaster",dict(tint=(.62,.61,.58)))]): pack(a[0],f"w{i}",512 if i in (7,10) else 1024,**a[1])
 pack("bark_platanus","bark",512,tint=(.50,.47,.39),sat=.7)
 # skies: tone-compressed backdrop for the picture, small HDR for lighting
-for src,dst,roll in (("kloppenheim_06_puresky","day",0),("kloofendal_overcast_puresky","night",0)):
+for src,dst,roll in (("kloofendal_48d_partly_cloudy_puresky","wind",0),("kloppenheim_06_puresky","day",0),("kloofendal_overcast_puresky","night",0)):
     h = cv2.imread(R+f"hdri/{src}.hdr",cv2.IMREAD_UNCHANGED); H,W = h.shape[:2]; l = h.mean(2); y,x = np.unravel_index(np.argmax(cv2.GaussianBlur(l,(0,0),9)),l.shape); print(dst,"sun u",x/W,"elev",90-y/H*180,h.shape,l.max())
     up = h[:int(H*.54)]; e = np.sqrt(np.clip(up/(up+1.),0,1)); cv2.imwrite(f"../site/assets/sky_{dst}.webp",(e*255+np.random.rand(*e.shape)-.5).clip(0,255).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,93])
     s = cv2.resize(h,(256,128),interpolation=cv2.INTER_AREA); s.astype(np.float16)[...,::-1].tofile(f"../site/assets/env_{dst}.bin")

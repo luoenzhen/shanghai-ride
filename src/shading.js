@@ -3,13 +3,13 @@
 import * as T from 'three';
 const C = T.ShaderChunk;
 export const G = {
-  uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uSun: { value: new T.Vector3(1, .2, 0) }, uSunCol: { value: new T.Color() },
+  uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uWind: { value: new T.Vector4() }, uSun: { value: new T.Vector3(1, .2, 0) }, uSunCol: { value: new T.Color() },
   uFog: { value: new T.Vector4(.00022, 160, .9, 0) }, uHaze: { value: new T.Color() }, uHazeSun: { value: new T.Color() }, uBounce: { value: new T.Color() }, uGlow: { value: new T.Color() },
   tVis: { value: null }, uVis: { value: new T.Vector4() }, tLocal: { value: null }, uLocal: { value: new T.Vector4(0, 0, 1 / 320, 0) },
   tRefl: { value: null }, uRefl: { value: new T.Vector4(0, 1, 1, 0) },
 };
 export const COMMON = /* glsl */`
-uniform float uTime,uNight,uWet; uniform vec3 uSun,uSunCol,uHaze,uHazeSun,uBounce,uGlow; uniform vec4 uFog,uVis,uLocal,uRefl;
+uniform float uTime,uNight,uWet; uniform vec3 uSun,uSunCol,uHaze,uHazeSun,uBounce,uGlow; uniform vec4 uFog,uVis,uLocal,uRefl,uWind;
 uniform sampler2D tVis,tLocal,tRefl;
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -54,6 +54,7 @@ gVis=skyVis(gWP,gWN);
     if(a>=1.) sh=SH(0); else { float r=sh; if(b<1.&&c>0.) r=mix(sh,SH(2),c); if(b>0.) r=mix(r,SH(1),b); if(a>0.) r=mix(r,SH(0),a); sh=r; }
   }
   #endif
+  if(uWind.w>.5){vec2 cq=(gWP.xz-uSun.xz*(gWP.y/max(uSun.y,.2)))*.0052-uTime*vec2(.052,.030);sh*=mix(.30,1.,smoothstep(.34,.60,vn(cq)*.68+vn(cq*2.7+7.)*.32));} // clouds racing over the street
   directLight.color*=sh*gSunMul; RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
 #endif`);
 C.lights_fragment_maps = C.lights_fragment_maps + /* glsl */`

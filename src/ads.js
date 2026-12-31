@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Pool } from './props.js';
-import { lit } from './shading.js';
+import { lit, G } from './shading.js';
 import { addSolid } from './ground.js';
 const h = (a, b, c = 0) => { const s = Math.sin(a * 91.7 + b * 263.3 + c * 47.9) * 43758.5453; return s - Math.floor(s); };
 const H_ = 4320, port = i => [i % 4 / 4, Math.floor(i / 4) * 576 / H_, .25, 576 / H_], land = i => [i % 2 / 2, (2304 + Math.floor(i / 2) * 384) / H_, .5, 384 / H_], flag = i => [i / 8, 3840 / H_, .125, 480 / H_];
@@ -62,7 +62,7 @@ export class Ads {
     for (const [d, e] of L) { const S = Math.sin(e.yaw), C = Math.cos(e.yaw), P = B[e.ty]; let n; if (e.ty === 'panel') { this.M.makeRotationY(e.yaw).scale(this.v.set(e.W, e.H, 1)).setPosition(e.x, e.y, e.z); n = P.mat(this.M); } else n = P.add(e.x, e.y, e.z, e.yaw, 1); if (n < 0) continue; if (d < 120) this.on.push(e); const g = e.dim ? .25 : e.led ? 2.3 : GLOW; for (const f of e.F) this.put(F, e.x + S * f.z + C * f.x, e.y + f.y, e.z + C * f.z - S * f.x, e.yaw + f.r, f.w, f.h, f.c, f.al, g);
       if (e.slot !== undefined) { const c = [e.slot % 2 / 2, Math.floor(e.slot / 2) / (NS / 2), .5, 2 / NS]; if (e.ty === 'stop') for (const [z, r] of [[1.032, 0], [.968, Math.PI]]) this.put(N, e.x + S * z, e.y + 2.60, e.z + C * z, e.yaw + r, 1.42, .288, c, 0, .9); else for (const [z, r] of [[.019, 0], [-.019, Math.PI]]) this.put(N, e.x + S * z, e.y + 2.52, e.z + C * z, e.yaw + r, 1.28, .26, c, 0, .35); } }
     // banners hang in pairs from the lamp posts of whole blocks, one design per block
-    for (let i = 0; i < lamps.length; i += 4) { const x = lamps[i], y0 = lamps[i + 1], z = lamps[i + 2], d = Math.hypot(x - cam.x, z - cam.z); if (d > 110 || y0 > .5) continue; const bx = Math.floor(x / 260), bz = Math.floor(z / 260), r = h(bx, bz, 1); if (r > .5) continue; const a = lamps[i + 3], S = Math.sin(a), C = Math.cos(a), yaw = a - Math.PI / 2; if (B.arm.add(x, 4.05, z, yaw, 1) < 0) break; const k = Math.floor(h(bx, bz, 7) * 8); for (const s of [1, -1]) for (const f of [0, Math.PI]) { const Y = yaw + f; this.put(F, x + S * .42 * s + Math.sin(Y) * .006, 4.05, z + C * .42 * s + Math.cos(Y) * .006, Y, .60, 1.50, flag((k + (s > 0 ? 0 : 3)) % 8), 0, .22); } }
+    for (let i = 0; i < lamps.length; i += 4) { const x = lamps[i], y0 = lamps[i + 1], z = lamps[i + 2], d = Math.hypot(x - cam.x, z - cam.z); if (d > 110 || y0 > .5) continue; const bx = Math.floor(x / 260), bz = Math.floor(z / 260), r = h(bx, bz, 1); if (r > .5) continue; const a = lamps[i + 3], S = Math.sin(a), C = Math.cos(a), yaw = a - Math.PI / 2; if (B.arm.add(x, 4.05, z, yaw, 1) < 0) break; const k = Math.floor(h(bx, bz, 7) * 8); for (const s of [1, -1]) for (const f of [0, Math.PI]) { const Y = yaw + f + s * Math.sin(G.uTime.value * (2.6 + 2 * G.uWind.value.z) + x + s) * .30 * G.uWind.value.z; this.put(F, x + S * .42 * s + Math.sin(Y) * .006, 4.05, z + C * .42 * s + Math.cos(Y) * .006, Y, .60, 1.50, flag((k + (s > 0 ? 0 : 3)) % 8), 0, .22); } }
     all.forEach(q => q.end()); for (const q of [F, N]) { q.cell.needsUpdate = q.alt.needsUpdate = true; }
   }
 }
