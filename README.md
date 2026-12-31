@@ -28,6 +28,12 @@ If single-letter keys do nothing, a browser extension such as Vimium is probably
 
 Fourteen pedestrians (`tools/people.py`, `tools/clips.py`): eight adults, two grandparents, a schoolboy, a small girl, a security guard and a street sweeper. They walk alone, as couples hand in hand, as parents or grandparents with children, with a pram, or in groups; guards stand at the doors of banks, hotels and big shops. The sorting bins, pram, broom and fallen leaves are original models (`tools/street.py`), drawn after looking at photographs of Shanghai pavements. No photograph is used in the game.
 
+## Other riders, stalls and advertising
+
+`src/cyclists.js` puts bicycles and electric bikes in the cycle lane: they keep right, stop at red lights, overtake, turn left in two stages, and ring or beep if you hold them up. E-bike riders wear helmets, some deliver food, and in the rain many wear capes. `src/stalls.js` parks street vendors (sweet potatoes, candied hawthorn, savoury pancakes, flowers, coffee, fruit, balloons) on wide pavements and pedestrian streets; the carts are original models (`tools/carts.py`).
+
+`src/ads.js` adds backlit boxes, notice boards, lamp-post banners, wall screens and bus shelters. Shelters and poles stand at the real bus stops in OpenStreetMap, under their real names. On Nanjing Road the tall neon signs carry the names of the shops mapped there; their lettering and colours are ours, not the shops' logos. The posters are original artwork for no particular brand (`tools/bake_ads.py`, `tools/ads/`), typeset over scenes from the game and rendered still lifes.
+
 ## Checking the rules
 
 `tests/run.sh <runner>` rides blindly around five places and counts any time the rider or a pedestrian crosses a wall, or a pedestrian stands on a road. All three counts should be 0.

@@ -233,14 +233,24 @@ def main(only=None):
             d = P_.tobytes()+np.array(np.array(sh)*32767,np.int16).tobytes(); 
             raw = np.zeros(nv,dtype=[("p","<i2",4),("n","i1",4),("u","<u2",2),("s","u1",4),("w","u1",4)]); raw["p"][:,:3] = P_; raw["p"][:,3] = (np.array(sh)*32767).astype(np.int16); raw["n"][:,:3] = np.round(np.clip(np.array(nor),-1,1)*127); raw["u"] = np.round(np.clip(np.array(uv_),0,1)*65535); raw["s"] = np.array(sk); raw["w"] = np.clip(W_,0,255)
             ix = np.array(tr,np.uint32); info.append((nv,len(ix))); blob += raw.tobytes()+ix.tobytes()
-        M_,hd8 = clips(idx,s,B,{b.name: b.parent.name if b.parent else None for b in rig.data.bones},[b.name for b in rig.data.bones])
-        write(idx,info,len(names),M_,hd8,blob); print("PERSON",idx,info,flush=True); bpy.ops.wm.save_as_mainfile(filepath=f"/home/claude/w/p{idx}.blend")
-def write(idx, info, nb, M_, hd8, blob):
-    open(f"../site/assets/p{idx}.bin","wb").write(gzip.compress(struct.pack("<8I",*info[0],*info[1],nb,N,NC,0)+struct.pack("<8f",*hd8)+blob+M_.tobytes(),9))
+        M_,kb,hd8 = clips(idx,s,B,{b.name: b.parent.name if b.parent else None for b in rig.data.bones},[b.name for b in rig.data.bones])
+        write(idx,info,len(names),M_,hd8,blob,skull(parts["body"])+[kb]); print("PERSON",idx,info,flush=True); bpy.ops.wm.save_as_mainfile(filepath=f"/home/claude/w/p{idx}.blend")
+def skull(body):
+    """Where a helmet goes in the rest pose (game axes): centre, half width, half depth and height of head and hair above the eyebrows."""
+    v = []; brow = None
+    for o in bpy.data.objects:
+        if o.type != "MESH" or o.name == "ext" or o.hide_render: continue
+        G = {g.index for g in o.vertex_groups if g.name == "head"}; q = [tuple(x.co) for x in o.data.vertices if any(g.group in G and g.weight > .5 for g in x.groups)]
+        if "eyebrow" in o.name: brow = max(c[2] for c in q)
+        elif "eye" not in o.name and "low-poly" not in o.name: v += q
+    v = np.array(v); v = v[v[:,2] > brow]; rim = brow+.010; h = (v[:,2].max()+.015-rim)/1.49; c = (v.max(0)+v.min(0))/2; r = (v.max(0)-v.min(0))/2
+    return [float(c[0]),float(rim+.34*h),float(-c[1]),float(r[0]/1.08),float(r[1]/1.08),float(h)]
+def write(idx, info, nb, M_, hd8, blob, ex):
+    open(f"../site/assets/p{idx}.bin","wb").write(gzip.compress(struct.pack("<8I",*info[0],*info[1],nb,N,NC,0)+struct.pack("<8f",*hd8)+blob+M_.tobytes()+struct.pack("<8f",*ex,list(MAP).index("head")),9))
 def remotion(only):
     """Only redo the motion of people whose bodies are already built."""
     for idx in only:
         d = gzip.open(f"../site/assets/p{idx}.bin").read(); h = struct.unpack("<8I",d[:32]); n = (h[0]+h[2])*24+(h[1]+h[3])*4; bpy.ops.wm.open_mainfile(filepath=f"/home/claude/w/p{idx}.blend"); rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-        M_,hd8 = clips(idx,S[idx],{x.name: np.array(x.head_local) for x in rig.data.bones},{b.name: b.parent.name if b.parent else None for b in rig.data.bones},[b.name for b in rig.data.bones]); write(idx,[h[:2],h[2:4]],h[4],M_,hd8,d[64:64+n])
+        M_,kb,hd8 = clips(idx,S[idx],{x.name: np.array(x.head_local) for x in rig.data.bones},{b.name: b.parent.name if b.parent else None for b in rig.data.bones},[b.name for b in rig.data.bones]); body = bpy.data.objects.get("Human") or max((o for o in bpy.data.objects if o.type == "MESH" and any(g.name == "head" for g in o.vertex_groups) and any(g.name == "thigh_l" for g in o.vertex_groups) and not any(k in o.name for k in ("suit","shoe"))),key=lambda o:len(o.data.vertices)); print("  body",body.name); write(idx,[h[:2],h[2:4]],h[4],M_,hd8,d[64:64+n],skull(body)+[kb])
 if __name__ == "__main__":
     L = [int(x) for x in sys.argv[2].split(",")]; (remotion if sys.argv[1] == "motion" else main)(L)
