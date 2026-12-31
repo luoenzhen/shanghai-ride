@@ -6,7 +6,7 @@ export const G = {
   uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uWind: { value: new T.Vector4() }, uSun: { value: new T.Vector3(1, .2, 0) }, uSunCol: { value: new T.Color() },
   uFog: { value: new T.Vector4(.00022, 160, .9, 0) }, uHaze: { value: new T.Color() }, uHazeSun: { value: new T.Color() }, uBounce: { value: new T.Color() }, uGlow: { value: new T.Color() },
   tVis: { value: null }, uVis: { value: new T.Vector4() }, tLocal: { value: null }, uLocal: { value: new T.Vector4(0, 0, 1 / 320, 0) },
-  uRoomN: { value: 0 }, uRoomA: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 1)) }, uRoomB: { value: [0, 1, 2, 3].map(() => new T.Vector4(-1, 0, 0, 0)) },
+  tCards: { value: null }, uRoomN: { value: 0 }, uRoomA: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 1)) }, uRoomB: { value: [0, 1, 2, 3].map(() => new T.Vector4(-1, 0, 0, 0)) },
   tRefl: { value: null }, uRefl: { value: new T.Vector4(0, 1, 1, 0) },
 };
 export const COMMON = /* glsl */`

@@ -55,12 +55,14 @@ def clips(idx, s, B, par, order):
         """Two-bone arm: put the wrist at T with the hand pointing along `hand`."""
         S = pos["upperarm_"+sd]; a = np.linalg.norm(dt["upperarm_"+sd]); b = np.linalg.norm(dt["lowerarm_"+sd]); d = T-S; L = np.linalg.norm(d); L2 = min(L,(a+b)*.995); n = d/L; p = pole-n*(pole@n); p /= np.linalg.norm(p); k = (a*a+L2*L2-b*b)/(2*a*L2)
         el = S+n*a*k+p*a*math.sqrt(max(0,1-k*k)); S_ = sl(I3,D["spine_03"],.5); w = S+n*L2; D["upperarm_"+sd] = short(S_@dt["upperarm_"+sd],el-S)@S_; F = short(D["upperarm_"+sd]@dt["lowerarm_"+sd],w-el)@D["upperarm_"+sd]; D["lowerarm_"+sd] = F; D["hand_"+sd] = short(F@dt["hand_"+sd],hand)@F
+    shy = float(B["upperarm_l"][2])
     def arms(ci, t):
         """side -> (wrist, hand direction, elbow pole)"""
-        held = lambda g: (V(.232*g,.700,.05),V(.34*g,.90,.12),V(.5*g,-.9,-.3)) if kid else (V(.272*g,.835,.045),V(.20*g,-.97,.10),V(.55*g,-.1,-1.))
+        held = lambda g: (V(.232*g,.700,.05),V(.34*g,.90,.12),V(.5*g,-.9,-.3)) if kid else (V(.272*g,.835,.045),V(.20*g,-.97,.10),V(.12*g,-.25,-1.))
         if ci == 3: return {"l":held(1)}
         if ci == 4: return {"r":held(-1)}
-        if ci == 5: return {"l":held(1),"r":(V(-.02,1.10,.30),V(.30,.55,.70),V(-.6,-1,-.1))}
+        if ci == 5: return {"l":held(1),"r":("grip",V(-.045,shy-.07,.285)+V(0,.006,0)*math.sin(2*t),V(-.10,-1.,.10),V(.55,.05,1.),V(-.55,-1.,-.25))}
+        if ci == 1: return {"r":("grip",V(-.135,shy-.09,.255)+V(.004*math.sin(t),.007*math.sin(2*t),0),V(-.05,-1.,.10),V(.35,.05,1.),V(-.42,-1.,-.30))}
         if ci == 6: return {"l":(V(.17,1.00,.33),V(-.12,-.30,.95),V(.7,-.6,-.5)),"r":(V(-.17,1.00,.33),V(.12,-.30,.95),V(-.7,-.6,-.5))}
         if ci == 10: s1,s2 = math.sin(2*t),math.cos(t); return {"r":(V(-.16+.07*s2,1.07+.035*s1,.37+.05*math.sin(t)),V(.25,-.35,.9),V(-.8,-.6,-.4)),"l":(V(.20+.02*s1,1.03,.34),V(-.35,-.45,.8),V(.8,-.6,-.4))}
         if ci == 7: return {"l":held(1),"r":held(-1)}
@@ -122,7 +124,7 @@ def clips(idx, s, B, par, order):
     for ci_ in (8,9):
         for f_ in range(0,N,4): lean8[ci_] = max(lean8.get(ci_,0.),ride(ci_,f_)[2])
     print("  reach forward",lean8)
-    dbg = {}
+    dbg = {}; grips = {}
     for ci in range(NC):
         fr = []
         if ci in (8,9):
@@ -140,7 +142,6 @@ def clips(idx, s, B, par, order):
             continue
         for f in range(N):
             t = 2*math.pi*f/N; D = {n: (run if ci == 11 else base)[n][f] for n in names} if ci not in (2,10,12,13,14) else dict(stand); D["f"] = f; D["run"] = ci == 11; D["walk"] = ci not in (2,10,12,13,14)
-            if ci == 1: D.update(hold(sl(I3,D["spine_03"],.5),"r",(-.30,-.88,.30),(.16,.80,.58)))
             if ci == 10:
                 sw = ax("z",1.5*math.sin(t))@ax("y",7*math.sin(t))@ax("x",6)
                 for n in ("spine_01","spine_02","spine_03","clavicle_l","clavicle_r"): D[n] = sw@D[n]
@@ -161,7 +162,10 @@ def clips(idx, s, B, par, order):
         if ci == 11: lows[:] = lows.min()   # both feet leave the ground
         for f,(q,lo) in enumerate(zip(fr,lows)):
             D,pos,_ = q; A = arms(ci,2*math.pi*f/N)
-            for sd,(T,h,p) in A.items(): reach(D,pos,sd,T+V(0,lo,0),h/np.linalg.norm(h),p)
+            for sd,v in A.items():
+                if isinstance(v[0],str):   # fingers closed round a pole: solve the wrist from the grip
+                    RW,wr = grasp(sd,v[1]+V(0,lo,0),v[2],v[3]); reach(D,pos,sd,wr,V(0,.3,.95),v[4]); D["hand_"+sd] = RW; grips.setdefault(ci,[]).append(v[1])
+                else: T,h,p = v; reach(D,pos,sd,T+V(0,lo,0),h/np.linalg.norm(h),p)
             if A: q[1] = solve(D)[0]
         dbg[ci] = {sd: np.mean([x[1]["hand_"+sd]-V(0,l,0) for x,l in zip(fr,lows)],0) for sd in "lr"}
         for (D,pos,_),lo in zip(fr,lows):
@@ -169,4 +173,4 @@ def clips(idx, s, B, par, order):
             for n in names: m[bi[n],:,:3] = D[n]; m[bi[n],:,3] = pos[n]-V(0,lo,0)-D[n]@rh[n]
             out.append(m)
     print("CLIPS",idx,"height %.2f shoulder %.2f"%(B["head"][2]+.2 if not kid else B["head"][2]+.17,B["upperarm_l"][2]),"walk %.2f m/s"%(c["stride"]*leg/c["dur"]),{k:{a:b.round(2).tolist() for a,b in v.items()} for k,v in dbg.items() if k in (12,16,17,18)},flush=True)
-    return np.array(out,np.float32).astype(np.float16), (kb,cr["dur"],cr["stride"]*leg), [c["dur"],c["stride"]*leg,*dbg[1]["r"],*dbg[5]["r"]]
+    return np.array(out,np.float32).astype(np.float16), (kb,cr["dur"],cr["stride"]*leg), [c["dur"],c["stride"]*leg,*np.mean(grips[1],0),*np.mean(grips[5],0)]

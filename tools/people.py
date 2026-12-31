@@ -234,7 +234,7 @@ def main(only=None):
             raw = np.zeros(nv,dtype=[("p","<i2",4),("n","i1",4),("u","<u2",2),("s","u1",4),("w","u1",4)]); raw["p"][:,:3] = P_; raw["p"][:,3] = (np.array(sh)*32767).astype(np.int16); raw["n"][:,:3] = np.round(np.clip(np.array(nor),-1,1)*127); raw["u"] = np.round(np.clip(np.array(uv_),0,1)*65535); raw["s"] = np.array(sk); raw["w"] = np.clip(W_,0,255)
             ix = np.array(tr,np.uint32); info.append((nv,len(ix))); blob += raw.tobytes()+ix.tobytes()
         M_,kb,hd8 = clips(idx,s,B,{b.name: b.parent.name if b.parent else None for b in rig.data.bones},[b.name for b in rig.data.bones])
-        write(idx,info,len(names),M_,hd8,blob,skull(parts["body"])+list(kb)); print("PERSON",idx,info,flush=True); bpy.ops.wm.save_as_mainfile(filepath=f"/home/claude/w/p{idx}.blend")
+        write(idx,info,len(names),M_,hd8,blob,skull(parts["body"])+list(kb),B); print("PERSON",idx,info,flush=True); bpy.ops.wm.save_as_mainfile(filepath=f"/home/claude/w/p{idx}.blend")
 def skull(body):
     """Where a helmet goes in the rest pose (game axes): centre, half width, half depth and height of head and hair above the eyebrows."""
     v = []; brow = None
@@ -245,12 +245,23 @@ def skull(body):
         elif "eye" not in o.name and "low-poly" not in o.name: v += q
     v = np.array(v); v = v[v[:,2] > brow]; rim = brow+.010; h = (v[:,2].max()+.015-rim)/1.49; c = (v.max(0)+v.min(0))/2; r = (v.max(0)-v.min(0))/2
     return [float(c[0]),float(rim+.34*h),float(-c[1]),float(r[0]/1.08),float(r[1]/1.08),float(h)]
-def write(idx, info, nb, M_, hd8, blob, ex):
-    open(f"../site/assets/p{idx}.bin","wb").write(gzip.compress(struct.pack("<8I",*info[0],*info[1],nb,N,NC,0)+struct.pack("<8f",*hd8)+blob+M_.tobytes()+struct.pack("<10f",*ex[:7],list(MAP).index("head"),*ex[7:]),9))
+def hands(B):
+    """How the fingers close: knuckles, finger direction, palm direction and first finger bone, for the left then the right hand (game axes)."""
+    out = []; nm = lambda v: v/np.linalg.norm(v); Y = np.array([[1,0,0],[0,0,1],[0,-1,0]],float)
+    for sd in "lr":
+        q = lambda n: Y@np.array(B[n+"_"+sd],float); kn = (q("index_01")+q("middle_01")+q("ring_01")+q("pinky_01"))/4; K = nm(q("index_01")-q("pinky_01")); F = nm(q("middle_03")-q("middle_01")); F = nm(F-K*(F@K)); P = np.cross(K,F)
+        if (q("middle_03")-q("middle_01")+q("thumb_03")-q("thumb_01"))@P < 0: P = -P
+        out += [*kn,float(np.linalg.norm(q("middle_02")-q("middle_01"))),*F,float(np.linalg.norm(q("index_01")-q("pinky_01"))/2),*P,0.,*K]
+    return [float(x) for x in out]
+def write(idx, info, nb, M_, hd8, blob, ex, B):
+    # an umbrella's pole runs through the hollow of the closed right hand
+    h = np.array(hands(B)[15:]); hollow = h[:3]-.036*h[4:7]+.028*h[8:11]; r = list(MAP).index("hand_r"); A = np.asarray(M_,float).reshape(NC,N,nb,3,4); hd8 = list(hd8)
+    for c,at in ((1,2),(5,5)): hd8[at:at+3] = [float(x) for x in np.mean([m[:,:3]@hollow+m[:,3] for m in A[c,:,r]],0)]
+    open(f"../site/assets/p{idx}.bin","wb").write(gzip.compress(struct.pack("<8I",*info[0],*info[1],nb,N,NC,0)+struct.pack("<8f",*hd8)+blob+M_.tobytes()+struct.pack("<10f",*ex[:7],list(MAP).index("head"),*ex[7:])+struct.pack("<30f",*hands(B)),9))
 def remotion(only):
     """Only redo the motion of people whose bodies are already built."""
     for idx in only:
         d = gzip.open(f"../site/assets/p{idx}.bin").read(); h = struct.unpack("<8I",d[:32]); n = (h[0]+h[2])*24+(h[1]+h[3])*4; bpy.ops.wm.open_mainfile(filepath=f"/home/claude/w/p{idx}.blend"); rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-        M_,kb,hd8 = clips(idx,S[idx],{x.name: np.array(x.head_local) for x in rig.data.bones},{b.name: b.parent.name if b.parent else None for b in rig.data.bones},[b.name for b in rig.data.bones]); body = bpy.data.objects.get("Human") or max((o for o in bpy.data.objects if o.type == "MESH" and any(g.name == "head" for g in o.vertex_groups) and any(g.name == "thigh_l" for g in o.vertex_groups) and not any(k in o.name for k in ("suit","shoe"))),key=lambda o:len(o.data.vertices)); print("  body",body.name); write(idx,[h[:2],h[2:4]],h[4],M_,hd8,d[64:64+n],skull(body)+list(kb))
+        M_,kb,hd8 = clips(idx,S[idx],{x.name: np.array(x.head_local) for x in rig.data.bones},{b.name: b.parent.name if b.parent else None for b in rig.data.bones},[b.name for b in rig.data.bones]); body = bpy.data.objects.get("Human") or max((o for o in bpy.data.objects if o.type == "MESH" and any(g.name == "head" for g in o.vertex_groups) and any(g.name == "thigh_l" for g in o.vertex_groups) and not any(k in o.name for k in ("suit","shoe"))),key=lambda o:len(o.data.vertices)); print("  body",body.name); write(idx,[h[:2],h[2:4]],h[4],M_,hd8,d[64:64+n],skull(body)+list(kb),{x.name: np.array(x.head_local) for x in rig.data.bones})
 if __name__ == "__main__":
     L = [int(x) for x in sys.argv[2].split(",")]; (remotion if sys.argv[1] == "motion" else main)(L)

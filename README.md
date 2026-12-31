@@ -28,6 +28,16 @@ If single-letter keys do nothing, a browser extension such as Vimium is probably
 
 Fourteen pedestrians (`tools/people.py`, `tools/clips.py`): eight adults, two grandparents, a schoolboy, a small girl, a security guard and a street sweeper. They walk alone, as couples hand in hand, as parents or grandparents with children, with a pram, or in groups; guards stand at the doors of banks, hotels and big shops. The sorting bins, pram, broom and fallen leaves are original models (`tools/street.py`), drawn after looking at photographs of Shanghai pavements. No photograph is used in the game.
 
+## Solid traffic
+
+`src/collide.js` treats every vehicle, rider, parked car, roadwork and the player as an oriented box; no move may end with two boxes sharing space. `src/traffic.js` steers each vehicle by its front wheels along a lane, looks ahead along the exact path it will sweep, gives way at crossings, pulls out round slow or standing things when the way is clear, and keeps out of ramps and piers under the elevated roads (`graph.room`, `graph.lane` in `src/city.js`).
+
+`tools/vehicles.py` models the fleet: saloon, taxi, police car, electric fastback, small electric box, SUV, people carrier, vans, ambulance, box truck, washer, fire engine, buses in three schemes and a courier's three-wheeler. Bodies are lofted; panel gaps, glass and lamps are painted in metres on side, front, rear and roof views. All are our own designs, unbranded, with blank number plates.
+
+## Street life
+
+`src/street.js` puts out what stands on real pavements: benches with people on them, café terraces, planters, menu boards, e-bikes in painted bays, cloth banners between trees, lanterns, parked cars, roadworks with cones you can knock over, speed humps. `src/rooms.js` opens the shop fronts nearest to you and builds the room behind them, with staff and guests. `src/dogs.js` and `tools/dogs.py` are dogs on leads (gait and fur shells in the shader); `src/bags.js` is what people carry. Hawkers' carts are rare on purpose: Shanghai keeps street trading to licensed spots.
+
 ## Other riders, stalls and advertising
 
 `src/cyclists.js` puts bicycles and electric bikes in the cycle lane: they keep right, stop at red lights, overtake, turn left in two stages, and ring or beep if you hold them up. E-bike riders wear helmets, some deliver food, and in the rain many wear capes. `src/stalls.js` parks street vendors (sweet potatoes, candied hawthorn, savoury pancakes, flowers, coffee, fruit, balloons) on wide pavements and pedestrian streets; the carts are original models (`tools/carts.py`).
