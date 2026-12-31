@@ -1,4 +1,4 @@
-"""Typeset the street advertising (original artwork, no brands) and list the real bus stops. -> site/assets/tex/ads.webp, site/data/stops.json"""
+"""Typeset the street advertising (original artwork, no brands). -> site/assets/tex/ads.webp"""
 import json, gzip, os, math, re, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 H = os.path.dirname(os.path.abspath(__file__)); OUT = H+"/../site/"; NC = "/usr/share/fonts/opentype/noto/"
@@ -56,17 +56,10 @@ im = shade(pic("dawn",LW,LH,.5,.46),.5,1.,(40,60,84),.45); d = l(im); T(d,(384,2
 def b(bg,fg,t,s,k="s"):
     im = Image.new("RGB",(BW,BH),bg); d = ImageDraw.Draw(im); [d.ellipse((96-r,BH-r+30,96+r,BH+r+30),outline=tuple(int(x*.82+y*.18) for x,y in zip(bg,fg)),width=5) for r in range(30,190,26)]; n = len(t); q = min(92,330//n); Vt(d,96,46+q/2,t,k,q,fg,1.10); T(d,(96,BH-44),s,"b",21,fg,sp=1); B.append(im)
 b((176,28,24),(255,226,160),"购物节","上海欢迎你"); b((22,84,150),W,"爱上海","CITY WALK","b"); b((226,120,30),W,"金秋","梧桐漫步节"); b((28,112,76),(244,250,226),"绿色出行","骑行上海","b"); b((104,36,120),(255,226,240),"艺术季","展览 · 音乐"); b((240,232,214),(150,30,24),"老字号","百年好味"); b((16,24,54),(255,214,130),"夜上海","璀璨灯火"); b((200,38,60),W,"好物市集","周末见","b")
-AW = 1536; A = Image.new("RGB",(AW,4*PH+4*LH+BH),(20,20,20))
+b((170,20,30),(255,224,130),"新年快乐","HELLO 2027"); b((120,14,24),(255,214,120),"辞旧迎新","外滩跨年夜"); b((240,196,60),(60,34,10),"梧桐季","落叶不扫 慢慢走"); b((18,96,120),W,"滨江骑行","四十五公里岸线","b"); b((92,58,34),(250,232,200),"咖啡节","一街一杯好味道"); b((236,236,230),(20,60,110),"读书月","城市书房","b"); b((210,60,92),W,"花漫申城","秋季花展"); b((30,30,34),(120,226,220),"设计周","DESIGN WEEK","b")
+b((20,110,90),(250,240,200),"公园城市","推门见绿"); b((60,70,150),W,"光影之夜","露天电影","b"); b((196,84,30),(255,240,214),"寻味上海","本帮小吃周"); b((34,120,60),W,"垃圾分类","新时尚","b"); b((244,238,224),(120,36,30),"弄堂记忆","石库门影像展"); b((14,60,110),(255,220,110),"城市马拉松","为你加油","b"); b((130,40,110),(255,230,246),"音乐角","周末街头演出"); b((226,226,222),(30,34,40),"礼让行人","文明出行","b")
+AW = 1536; A = Image.new("RGB",(AW,4*PH+4*LH+3*BH),(20,20,20))
 for i,q in enumerate(P): A.paste(q,(i%4*PW,i//4*PH))
 for i,q in enumerate(L): A.paste(q,(i%2*LW,4*PH+i//2*LH))
-for i,q in enumerate(B): A.paste(q,(i*BW,4*PH+4*LH))
-print(len(P),len(L),len(B),A.size); A.save(OUT+"assets/tex/ads.webp",quality=86,method=6); print(os.path.getsize(OUT+"assets/tex/ads.webp"))
-from osm import pr
-seen = []; 
-for e in json.load(gzip.open("/home/claude/w/rawmap/raw/osm/points.json.gz")):
-    t = e.get("tags",{}); 
-    if t.get("highway") != "bus_stop" or not (t.get("name:zh") or t.get("name")): continue
-    x,y = pr(e["lon"],e["lat"]); n = re.sub(r"[（(].*?[)）]","",t.get("name:zh") or t["name"]).strip(); en = t.get("name:en","")
-    if any(abs(s[0]-x)+abs(s[1]+y) < 14 for s in seen): continue
-    seen.append([round(x,1),round(-y,1),n,en if len(en) < 48 else ""])
-json.dump(seen,open(OUT+"data/stops.json","w"),ensure_ascii=False,separators=(",",":")); print(len(seen),"stops",os.path.getsize(OUT+"data/stops.json"))
+for i,q in enumerate(B): A.paste(q,(i%8*BW,4*PH+4*LH+i//8*BH))
+print(len(P),len(L),len(B),A.size); A.save(OUT+"assets/tex/ads.webp",quality=86,method=6); print(os.path.getsize(OUT+"assets/tex/ads.webp")); A.crop((0,3840,1536,5280)).save("/home/claude/w/bake/flags.png")

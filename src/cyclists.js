@@ -65,7 +65,7 @@ export class Cyclists {
     }
   }
   update(dt, p, cam, time, night) {
-    const want = this.q.cyc * (night ? .75 : 1), all = this.bod = [...(this.cars || []), ...this.list, ...playerBodies(p), ...(this.fixed?.(p.x, p.z) || [])]; if (this.list.length < want) for (let i = 0; i < (this.boot ? 1 : 60); i++) if (this.list.length < want) this.spawn(p, this.boot ? 75 : 9, this.boot ? 170 : 130); this.boot = 1; this.night = night;
+    const want = this.q.cyc * (night ? .75 : 1), all = this.bod = [...(this.cars || []), ...this.list, ...playerBodies(p), ...(this.fixed?.(p.x, p.z) || [])]; if (this.list.length < want) for (let i = 0; i < (this.boot ? (this.tick_ = (this.tick_ || 0) + 1) % 6 ? 0 : 1 : 60); i++) if (this.list.length < want) this.spawn(p, this.boot ? 75 : 9, this.boot ? 170 : 130); this.boot = 1; this.night = night;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i], P = c.path, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw); let dp = Math.hypot(c.x - p.x, c.z - p.z); if (dp > 210 || (c.lost > 2 && dp > 30) || (c.wait > 15 && dp > 20 && !this.seen?.(c.x, c.z)) || (c.wait > 45 && dp > 60)) { this.list.splice(i, 1); all.splice(all.indexOf(c), 1); continue; } if (!dt) continue;
       // keep the path topped up and find where along it we are

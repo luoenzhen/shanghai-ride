@@ -78,6 +78,69 @@ while q:
     for m, d in adj[n]:
         k = h - 0.045*d
         if k > 6 and m in T and m not in ground and k > R.get(m,0): R[m] = k; heapq.heappush(q,(-k,m))
+# Decks keep clear of the streets they cross. The map often stops calling a slip road a bridge just past a crossing, and a plain slope
+# limit would then bring it down in the middle of the street below. Give every crossing its own node with a least height, let slip roads
+# stay up beyond the mapped end of the bridge, and where there is truly no room to come down, make the crossing level.
+LINK = {0,1,3,5,7}; use_ = collections.defaultdict(set)
+for w in ways:
+    if not w.area:
+        for n in w.n: use_[n].add((w.c,w.br))
+hard = {n for n in ground if any(c not in LINK and not br for c,br in use_[n])}
+elev = {n for n in pos if n in T and n not in ground}
+cand = [w for w in ways if not w.area and any(n in elev for n in w.n)]; STEEP = {12:.42,14:.55,11:.18,13:.18}; low_ = [w for w in ways if not w.area and w.c <= 9 and not w.br and any(c not in LINK for c,_ in use_[w.n[0]]|use_[w.n[-1]]|{(w.c,0)})]
+soft = [w for w in ways if not w.area and w.c in LINK and not w.br and w not in cand and any(n in {m for c in cand for m in c.n} for n in w.n)]
+lowT = STRtree([LineString(w.p) for w in low_]); need = {}; newid = -1
+for w in cand+soft:
+    i = 0
+    while i < len(w.n)-1:
+        a,b = w.p[i],w.p[i+1]; seg = LineString([a,b]); hits = []
+        for j in lowT.query(seg):
+            f = low_[j]
+            if f is w or w.n[i] in f.n or w.n[i+1] in f.n: continue
+            X = seg.intersection(LineString(f.p))
+            for q in ([X] if X.geom_type == "Point" else list(getattr(X,"geoms",[]))):
+                if q.geom_type == "Point": hits.append((seg.project(q),f.w/2+w.w*.35))
+        L_ = seg.length; hits.sort(); ins = []
+        for d,r in hits:
+            for k in (d-r,d,d+r):
+                if 1.5 < k < L_-1.5 and all(abs(k-e) > 3 for e in ins): ins.append(k)
+        ins.sort(); pts = [seg.interpolate(k) for k in ins]
+        for q in pts: n = newid; newid -= 1; pos[n] = (q.x,q.y); i += 1; w.n = w.n[:i]+[n]+w.n[i:]; w.p = w.p[:i]+[(q.x,q.y)]+w.p[i:]; T[n] = max(T.get(w.n[i-1],0),T.get(w.n[i+1],0)); (ground.add(n) if not w.br else None)
+        for m in w.n[max(0,i-len(pts)):i+2]:
+            if any(abs(math.dist(a,pos[m])-d) <= r+1 for d,r in hits): need[m] = max(need.get(m,(0,0)),(5.9 if w.c <= 8 else 5.3,STEEP.get(w.c,.105)))
+        i += 1
+need = {n:v for n,v in need.items() if n not in hard}; print("clearances", len(need), "new nodes", -newid-1)
+adj.clear()
+for w in ways:
+    if w.area: continue
+    for a,b in zip(w.n,w.n[1:]): d = math.dist(pos[a],pos[b]); adj[a].append((b,d)); adj[b].append((a,d))
+def reach(n):   # metres along the road to the nearest place that has to be at street level
+    q = [(0.,n)]; seen = {n:0.}
+    while q:
+        d,m = heapq.heappop(q)
+        if m in hard: return d
+        if d > 130: return d
+        for k,l in adj[m]:
+            if d+l < seen.get(k,1e9): seen[k] = d+l; heapq.heappush(q,(d+l,k))
+    return 999.
+LOW = {}; level = 0
+LEVEL = set()
+for n,(v,smax) in need.items():
+    d = reach(n)
+    if v/max(d,1) > smax: LEVEL.add(n)
+for n in LEVEL: hard.add(n)
+for n,(v,smax) in need.items():
+    d = reach(n)
+    if n in LEVEL or v/max(d,1) > smax: ground.add(n); hard.add(n); LEVEL.add(n); T.pop(n,None); level += 1; continue
+    sl = max(.07,min(smax,v/d)); q = [(-v,n)]
+    while q:
+        h,m = heapq.heappop(q); h = -h
+        if m in hard or h <= LOW.get(m,0): continue
+        LOW[m] = h
+        for k,l in adj[m]:
+            if h-sl*l > .05: heapq.heappush(q,(-(h-sl*l),k))
+print("made level", level, "raised", len(LOW)); ground = {n for n in ground if n not in LOW or n in LEVEL}
+for n in LEVEL: LOW.pop(n,None)
 H = {n: (0.0 if n in ground else max(T.get(n,0), R.get(n,0))) for n in pos}
 q = [(h,n) for n,h in H.items()]; heapq.heapify(q)
 while q:
@@ -86,6 +149,7 @@ while q:
     for m, d in adj[n]:
         k = h + 0.062*d
         if k < H[m]: H[m] = k; heapq.heappush(q,(k,m))
+for n,v in LOW.items(): H[n] = max(H[n],v)
 strips = []; flat = []
 for w in ways:
     hs = [H[n] for n in w.n]
@@ -103,9 +167,34 @@ for w in ways:
         if w.br and len(h) > 1:
             lim = np.minimum(h[0]+.062*s, h[-1]+.062*(s[-1]-s)); tgt = max(T.get(n,0) for n in w.n) if w.c not in (0,1) else None
             if tgt: h = np.minimum(np.maximum(h, np.minimum(lim, tgt*0.8)), lim)
+        if any(n in LOW for n in w.n):   # smoothing may not eat into the clearance
+            S_ = np.r_[0,np.cumsum([math.dist(a,b) for a,b in zip(w.p,w.p[1:])])]; h = np.maximum(h,np.interp(s*S_[-1]/max(s[-1],1e-6),S_,[LOW.get(n,0) for n in w.n])-.15)
+        lv = [i for i,n in enumerate(w.n) if n in LEVEL]
+        if lv: S_ = np.r_[0,np.cumsum([math.dist(a,b) for a,b in zip(w.p,w.p[1:])])]; q_ = s*S_[-1]/max(s[-1],1e-6); h = np.min([h]+[np.maximum(0,.09*(np.abs(q_-S_[i])-w.w*.2)) for i in lv],axis=0)
         w.s3 = [(p[0],p[1],float(z)) for p,z in zip(pts,h)]; strips.append(w)
     else: flat.append(w)
 print("strips", len(strips), "flat", len(flat), "maxH", max(max(p[2] for p in w.s3) for w in strips))
+def low_decks():
+    """Count places where a deck hangs too low over a street (or a street runs into the side of a ramp)."""
+    Q = [(w,a,b) for w in strips for a,b in zip(w.s3,w.s3[1:]) if math.dist(a[:2],b[:2]) > .1]; T_ = STRtree([LineString([a[:2],b[:2]]) for _,a,b in Q]); out = []; clear = 0
+    for f in flat:
+        if f.area or f.c > 9 or f.c < 2: continue
+        for a,b in zip(f.p,f.p[1:]):
+            l = LineString([a,b])
+            for j in T_.query(l):
+                X = l.intersection(T_.geometries[j])
+                if X.geom_type != "Point": continue
+                w,u,v = Q[j]; t = T_.geometries[j]; k = t.project(X)/t.length; h = u[2]+(v[2]-u[2])*k
+                if h >= 4.4: clear += 1
+                elif h > .35: out.append((f.name,f.c,w.c,w.name,round(h,1),round(X.x),round(X.y),w))
+    print("street crossings clear", clear, "too low", len(out), collections.Counter(o[2] for o in out)); return out
+bad_ = low_decks(); drop = {id(o[7]) for o in bad_ if o[2] >= 11}   # the last few footbridges with no room to climb become plain paths
+if drop:
+    for w in [w for w in strips if id(w) in drop]:
+        strips.remove(w); w.br = False; flat.append(w)
+        for n in w.n: H[n] = 0.
+    bad_ = low_decks()
+if os.environ.get("QUICK"): [print(b[:7]) for b in sorted(bad_,key=lambda o:o[2])[:int(os.environ["QUICK"])]]; sys.exit()
 
 # ---------- asphalt / paving polygons ----------
 asph, paved = [], []

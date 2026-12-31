@@ -5,7 +5,7 @@ import { Pool } from './props.js';
 import { lit, G } from './shading.js';
 import { addSolid } from './ground.js';
 const h = (a, b, c = 0) => { const s = Math.sin(a * 91.7 + b * 263.3 + c * 47.9) * 43758.5453; return s - Math.floor(s); };
-const H_ = 4320, port = i => [i % 4 / 4, Math.floor(i / 4) * 576 / H_, .25, 576 / H_], land = i => [i % 2 / 2, (2304 + Math.floor(i / 2) * 384) / H_, .5, 384 / H_], flag = i => [i / 8, 3840 / H_, .125, 480 / H_];
+const H_ = 5280, port = i => [i % 4 / 4, Math.floor(i / 4) * 576 / H_, .25, 576 / H_], land = i => [i % 2 / 2, (2304 + Math.floor(i / 2) * 384) / H_, .5, 384 / H_], flag = i => [i % 8 / 8, (3840 + Math.floor(i / 8) * 480) / H_, .125, 480 / H_];
 const GLOW = 1.05, NS = 20, SW = 512, SH = 104;
 const box = (w, a, d, x, y, z) => new T.BoxGeometry(w, a, d).translate(x, y, z), cyl = (r, a, x, y, z) => new T.CylinderGeometry(r, r, a, 12).translate(x, y, z);
 export class Ads {
@@ -48,8 +48,8 @@ export class Ads {
   draw(cam, lamps) {
     const { F, B } = this, all = [F.P, ...Object.values(B)]; all.forEach(q => q.begin()); this.on = []; const L = []; for (const e of this.list) { const d = Math.hypot(e.x - cam.x, e.z - cam.z); if (d < (e.ty === 'panel' ? 330 : 150)) L.push([d, e]); } L.sort((a, b) => a[0] - b[0]);
     for (const [d, e] of L) { const S = Math.sin(e.yaw), C = Math.cos(e.yaw), P = B[e.ty]; let n; if (e.ty === 'panel') { this.M.makeRotationY(e.yaw).scale(this.v.set(e.W, e.H, 1)).setPosition(e.x, e.y, e.z); n = P.mat(this.M); } else n = P.add(e.x, e.y, e.z, e.yaw, 1); if (n < 0) continue; if (d < 120) this.on.push(e); const g = e.dim ? .25 : e.led ? 2.3 : GLOW; for (const f of e.F) this.put(F, e.x + S * f.z + C * f.x, e.y + f.y, e.z + C * f.z - S * f.x, e.yaw + f.r, f.w, f.h, f.c, f.al, g); }
-    // banners hang in pairs from the lamp posts of whole blocks, one design per block
-    for (let i = 0; i < lamps.length; i += 4) { const x = lamps[i], y0 = lamps[i + 1], z = lamps[i + 2], d = Math.hypot(x - cam.x, z - cam.z); if (d > 110 || y0 > .5) continue; const bx = Math.floor(x / 260), bz = Math.floor(z / 260), r = h(bx, bz, 1); if (r > .5) continue; const a = lamps[i + 3], S = Math.sin(a), C = Math.cos(a), yaw = a - Math.PI / 2; if (B.arm.add(x, 4.05, z, yaw, 1) < 0) break; const k = Math.floor(h(bx, bz, 7) * 8); for (const s of [1, -1]) for (const f of [0, Math.PI]) { const Y = yaw + f + s * Math.sin(G.uTime.value * (2.6 + 2 * G.uWind.value.z) + x + s) * .30 * G.uWind.value.z; this.put(F, x + S * .42 * s + Math.sin(Y) * .006, 4.05, z + C * .42 * s + Math.cos(Y) * .006, Y, .60, 1.50, flag((k + (s > 0 ? 0 : 3)) % 8), 0, .22); } }
+    // banners hang in pairs from the lamp posts of whole blocks; every post carries its own two of the 24 designs
+    for (let i = 0; i < lamps.length; i += 4) { const x = lamps[i], y0 = lamps[i + 1], z = lamps[i + 2], d = Math.hypot(x - cam.x, z - cam.z); if (d > 110 || y0 > .5) continue; const bx = Math.floor(x / 260), bz = Math.floor(z / 260), r = h(bx, bz, 1); if (r > .5) continue; const a = lamps[i + 3], S = Math.sin(a), C = Math.cos(a), yaw = a - Math.PI / 2; if (B.arm.add(x, 4.05, z, yaw, 1) < 0) break; const k1 = Math.floor(h(Math.round(x), Math.round(z), 7) * 24), k2 = (k1 + 1 + Math.floor(h(Math.round(z), Math.round(x), 3) * 22)) % 24; for (const s of [1, -1]) for (const f of [0, Math.PI]) { const Y = yaw + f + s * Math.sin(G.uTime.value * (2.6 + 2 * G.uWind.value.z) + x + s) * .30 * G.uWind.value.z; this.put(F, x + S * .42 * s + Math.sin(Y) * .006, 4.05, z + C * .42 * s + Math.cos(Y) * .006, Y, .60, 1.50, flag(s > 0 ? k1 : k2), 0, .22); } }
     this.guest?.draw(cam); all.forEach(q => q.end()); F.cell.needsUpdate = F.alt.needsUpdate = true;
   }
 }
