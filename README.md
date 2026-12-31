@@ -18,6 +18,12 @@ Ride a bicycle through real central Shanghai, at sunrise or on a rainy night. Ru
 - [three.js](https://threejs.org) and [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Fonts: Instrument Sans and Noto Serif SC (OFL).
 - Shops and house numbers: OpenStreetMap (ODbL) and [Overture Maps](https://overturemaps.org) places (CDLA-Permissive-2.0, with Foursquare data under Apache-2.0). Positions are cross-checked against each street address. Fronts with no known shop are left blank. Motion capture: [CMU Graphics Lab](http://mocap.cs.cmu.edu). The riding game [Down the Wall](https://anstap-ride.pages.dev/) was the inspiration.
 
+## Vehicles
+
+Pick the bicycle or the electric bike on the start screen, or press `V` when stopped. The electric bike holds 25 km/h, the legal limit in China; `Shift` takes the limiter off, up to 45 km/h, and drains the battery bar. Its model is original (`tools/ebike.py`). Timed rides keep separate best times for each.
+
+If single-letter keys do nothing, a browser extension such as Vimium is probably taking them. The game claims the keyboard first, and the Controls page lights up every key it hears.
+
 ## Checking the rules
 
 `tests/run.sh <runner>` rides blindly around five places and counts any time the rider or a pedestrian crosses a wall, or a pedestrian stands on a road. All three counts should be 0.
