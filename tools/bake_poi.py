@@ -56,6 +56,7 @@ for e in A:
         if cand is None or d < cand[0]: cand = (d,n)
     if cand is None or (not st and cand[0] > 38): continue
     h = re.sub(r"[号號]$","",str(h).strip()); h = re.split(r"[;,，、]",h)[0].strip()
+    if re.match(r"^\d{5,}",h): continue   # mistyped entries such as 15151
     if len(h) < 10: AD.append([round(q[0],1),round(-q[1],1),cand[1][1],h])
 print("addresses",len(AD),AD[:4]); st = sorted({a[2] for a in AD}); ix = {s:i for i,s in enumerate(st)}
 json.dump(dict(shops=out,streets=st,addr=[[a[0],a[1],ix[a[2]],a[3]] for a in AD]),open("../site/data/places.json","w"),ensure_ascii=False,separators=(",",":"))

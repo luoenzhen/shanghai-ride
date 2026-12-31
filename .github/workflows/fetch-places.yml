@@ -1,0 +1,18 @@
+name: Fetch open data (Overture places)
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/fetch-places.yml]
+permissions: {contents: write}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q overturemaps
+          mkdir -p raw && overturemaps download --bbox=121.420,31.185,121.545,31.265 -f geojsonseq --type=place -o raw/places.jsonl
+          wc -l raw/places.jsonl; head -c 3000 raw/places.jsonl; gzip -9 raw/places.jsonl; ls -la raw
+      - run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git checkout --orphan raw-places; git rm -rq --cached .; git add -f raw; git commit -qm "Overture places"; git push -f origin raw-places
