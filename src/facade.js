@@ -110,6 +110,7 @@ export function facadeMaterial(wc, wn) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall=aWall;vSt=aSt;vP=(modelMatrix*vec4(position,1.)).xyz;vWN=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + F)
       .replace('#include <map_fragment>', /* glsl */`
+        if(opened(gWP,.8))discard;
         vec3 wn=normalize(vWN),wt=normalize(vec3(wn.z,0.,-wn.x)+vec3(1e-5,0.,0.)),wb=cross(wn,wt); vec3 rv=normalize(gWP-cameraPosition); vec3 vt=vec3(dot(rv,wt),dot(rv,wb),dot(rv,wn)); vec3 fc=vec3(.5); gVis=skyVis(gWP,wn);
         facade(fc,vt,length(vViewPosition)); diffuseColor.rgb=fc; totalEmissiveRadiance+=fEmit;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(fRough,.04,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=fMetal;')

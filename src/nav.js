@@ -14,7 +14,7 @@ export class Guide {
   next() { const t = this.T.find(t => t.s > this.s + 2); return t ? { d: t.s - this.s, a: t.a, nm: t.nm } : { d: this.L - this.s, a: 0, nm: 0, end: 1 }; }
   /** Steer a rider along the kerb side of the path: returns [steer, wanted speed]. */
   drive(b, cruise) {
-    const v = Math.max(1, b.v), la = 3.2 + v * .55, p = this.at(this.s + la), q = this.at(this.s + la + 3), dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1; this.wt = (this.wt || 0) - 1; if (this.wt <= 0) { this.wt = 12; const n = this.g.nearest(p[0], p[2], w => w.c >= 2 && w.c <= 12, 1), w = n ? n.w : null; this.o = !w || w.c >= 9 ? .6 : clamp(w.w / 2 - 1.5, .6, 7); } this.oo = lerp(this.oo ?? this.o, this.o, .03);
+    const v = Math.max(1, b.v), la = 3.2 + v * .55, p = this.at(this.s + la), q = this.at(this.s + la + 3), dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1; this.wt = (this.wt || 0) - 1; if (this.wt <= 0) { this.wt = 12; const n = this.g.nearest(p[0], p[2], w => w.c >= 2 && w.c <= 12, 1), w = n ? n.w : null; this.o = !w || w.c >= 9 ? .6 : clamp(w.w / 2 - 1.5, .6, 7); if (w && this.g.parked(w)) { const f = Math.cos(n.yaw - Math.atan2(dx, dz)) > 0 ? 1 : -1; if (f === this.g.parked(w)) this.o = w.w / 2 - 2.75; } } this.oo = lerp(this.oo ?? this.o, this.o, .03);
     const tx = p[0] - dz / l * this.oo, tz = p[2] + dx / l * this.oo, e = wrap(Math.atan2(tx - b.x, tz - b.z) - b.yaw); const n = this.next(), slow = n.end ? Math.max(2.2, n.d * .35) : n.d < 26 && Math.abs(n.a) > .6 ? Math.max(3.3, 3.2 + n.d * .16) : cruise; return [clamp(-e * 2.4, -1, 1), Math.min(cruise, slow, Math.abs(e) > .7 ? 3 : cruise)];
   }
 }

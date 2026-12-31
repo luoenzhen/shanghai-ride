@@ -10,7 +10,7 @@ export class Detail {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 col;varying vec3 vCo;varying float vK;varying vec2 vU;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCo=col.rgb*col.rgb;vK=floor(col.a*255.+.5);vU=uv;');
       s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\nvarying vec3 vCo;varying float vK;varying vec2 vU;uniform highp sampler2DArray tWC;float dR;float dM;')
         .replace('#include <map_fragment>', /* glsl */`
-        { int k=int(vK+.5); vec3 c=vCo; float px=length(fwidth(vU)); dR=.82; dM=0.; float dirt=fbm(gWP.xz*.7+gWP.y*.9);
+        { int k=int(vK+.5); if(k!=4&&opened(gWP,.6))discard; vec3 c=vCo; float px=length(fwidth(vU)); dR=.82; dM=0.; float dirt=fbm(gWP.xz*.7+gWP.y*.9);
           if(k==0){ c*=.74+.42*dirt; }
           else if(k==1){ dR=.06; }
           else if(k==2){ float b=step(fract(vU.x/.115),.26)+step(vU.y,.05)+step(.5,1.-abs(vU.y-.78)/.03); if(px>.045)b=step(h21(floor(gl_FragCoord.xy)),.34); if(b<.5)discard; dR=.45; }

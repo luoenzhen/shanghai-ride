@@ -6,11 +6,15 @@ export const G = {
   uTime: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, uWind: { value: new T.Vector4() }, uSun: { value: new T.Vector3(1, .2, 0) }, uSunCol: { value: new T.Color() },
   uFog: { value: new T.Vector4(.00022, 160, .9, 0) }, uHaze: { value: new T.Color() }, uHazeSun: { value: new T.Color() }, uBounce: { value: new T.Color() }, uGlow: { value: new T.Color() },
   tVis: { value: null }, uVis: { value: new T.Vector4() }, tLocal: { value: null }, uLocal: { value: new T.Vector4(0, 0, 1 / 320, 0) },
+  uRoomN: { value: 0 }, uRoomA: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 1)) }, uRoomB: { value: [0, 1, 2, 3].map(() => new T.Vector4(-1, 0, 0, 0)) },
   tRefl: { value: null }, uRefl: { value: new T.Vector4(0, 1, 1, 0) },
 };
 export const COMMON = /* glsl */`
 uniform float uTime,uNight,uWet; uniform vec3 uSun,uSunCol,uHaze,uHazeSun,uBounce,uGlow; uniform vec4 uFog,uVis,uLocal,uRefl,uWind;
-uniform sampler2D tVis,tLocal,tRefl;
+uniform sampler2D tVis,tLocal,tRefl; uniform float uRoomN; uniform vec4 uRoomA[4],uRoomB[4];
+// shops whose front is opened up: inside() says a point is in the room, opened() that it is part of the wall taken away
+float inside(vec3 p){if(uRoomN<.5)return 0.;for(int i=0;i<4;i++){vec4 b=uRoomB[i];if(b.x<0.)continue;vec2 d=p.xz-uRoomA[i].xy;float z=d.x*uRoomA[i].z+d.y*uRoomA[i].w,x=d.x*uRoomA[i].w-d.y*uRoomA[i].z;if(abs(x)<b.x+.06&&z<-.03&&z>-b.z-.1&&p.y<b.w+.05)return 1.;}return 0.;}
+bool opened(vec3 p,float m){if(uRoomN<.5)return false;for(int i=0;i<4;i++){vec4 b=uRoomB[i];if(b.x<0.)continue;vec2 d=p.xz-uRoomA[i].xy;float z=d.x*uRoomA[i].z+d.y*uRoomA[i].w,x=d.x*uRoomA[i].w-d.y*uRoomA[i].z;if(abs(x)<b.x&&abs(z)<m&&p.y<b.y)return true;}return false;}
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 h22(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
@@ -60,7 +64,7 @@ gVis=skyVis(gWP,gWN);
 C.lights_fragment_maps = C.lights_fragment_maps + /* glsl */`
 #if defined( RE_IndirectDiffuse )
   irradiance=irradiance*gVis+uBounce*(1.-gVis)*(1.1-.35*gWN.y);
-  irradiance+=localLight(gWP,gWN)*gLocalMul;
+  float rm=inside(gWP); irradiance=irradiance*(1.-rm*.55)+localLight(gWP,gWN)*gLocalMul*(1.-rm)+rm*vec3(1.,.83,.62)*mix(1.55,1.9,uNight)*(.72+.28*gWN.y);
 #endif
 #if defined( RE_IndirectSpecular )
   { vec3 rd=reflect(-geometryViewDir,geometryNormal)*mat3(viewMatrix); float hz=sqrt(max(1.-gVis,0.))*.9;   // below the roofline the reflection sees buildings, not sky

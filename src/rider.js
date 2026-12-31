@@ -1,3 +1,4 @@
+import { over, out, playerBodies } from './collide.js';
 import * as T from 'three';
 import { lit, G } from './shading.js';
 import { clamp, damp, lerp, smooth, wrap } from './util.js';
@@ -84,7 +85,7 @@ const done = new Map(); function character(m) {
   }, 'ch' + n); done.set(m, p); return p;
 }
 /** Bicycle dynamics: power, drag, gravity, counter-steer lean, kerbs, hops, decks and solid walls, plus falling, getting up and walking the bike. */
-const DIM = { bike: { WB: 1.07, F: .62, B: -.45, side: .47, fwd: -.02, pr: [[.80, 0, .24], [.25, 0, .32], [-.55, 0, .28]] }, ebike: { WB: 1.24, F: .68, B: -.56, side: .54, fwd: .17, pr: [[.90, 0, .24], [.30, 0, .36], [-.68, 0, .26]] } };
+const DIM = { bike: { WB: 1.07, F: .62, B: -.45, side: .47, fwd: -.02, pr: [[.80, 0, .24], [.46, 0, .37], [.25, 0, .32], [-.55, 0, .28]] }, ebike: { WB: 1.24, F: .68, B: -.56, side: .54, fwd: .17, pr: [[.90, 0, .24], [.50, 0, .39], [.30, 0, .36], [-.68, 0, .26]] } };
 const E_CAP = 25 / 3.6, E_TOP = 45 / 3.6; // the legal limit for e-bikes, and with the limiter off
 export class Bike {
   constructor(w) { this.w = w; Object.assign(this, { x: 0, z: 0, y: 0, yaw: 0, v: 0, vy: 0, steer: 0, lean: 0, pitch: 0, air: false, hop: 0, bump: 0, dist: 0, stam: 1, safe: null, deck: false, slope: 0, kind: 0, hit: 0, tuck: 0, look: 0, mode: 'ride', mt: 0, side: 1, veh: 'bike', dim: DIM.bike, av: { x: 0, z: 0, y: 0, yaw: 0, v: 0, ph: 0 } }); }
@@ -96,15 +97,24 @@ export class Bike {
   /** Move from the current spot to (nx, nz) without entering anything solid. Returns the resolved spot and impact. */
   resolve(nx, nz, probes) {
     const w = this.w, s = Math.sin(this.yaw), c = Math.cos(this.yaw); let hit = 0, hx = 0, hz = 0; const push = (px, pz, d) => { nx += px * d; nz += pz * d; const im = -(s * px + c * pz) * this.v; if (im > hit) { hit = im; hx = px; hz = pz; } };
+    { const l = -Math.sin(this.lean), up = this.mode === 'ride' || this.mode === 'walk'; probes = [...probes, [.05, l * (up ? 1.4 : .75), .27], ...(up ? [[.5, l * 1.05, .41]] : [])]; } // grips, head and shoulders move sideways when leaning
     const low = !this.deck || this.y < 2.5; if (low) for (let n = 0; n < 2; n++) for (const [f, l, r] of probes) { w.walls(nx + s * f + c * l, nz + c * f - s * l, r, push); w.ground.solids(nx + s * f + c * l, nz + c * f - s * l, r * .85, push); }
-    for (const o of w.movers(nx, nz)) { const dx = nx - o.x, dz = nz - o.z, S = Math.sin(o.yaw), C = Math.cos(o.yaw), l = dx * S + dz * C, t = dx * C - dz * S, ol = o.hl + .5 - Math.abs(l), ot = o.hw + .32 - Math.abs(t); if (Math.abs(o.y - this.y) < 2 && ol > 0 && ot > 0) { if (ot < ol) push(C * Math.sign(t), -S * Math.sign(t), ot); else push(S * Math.sign(l), C * Math.sign(l), ol); } }
+    // vehicles and other solid things: the bike's whole outline has to stay out of theirs
+    const mv = [...w.movers(nx, nz), ...(w.folk?.(nx, nz) || [])], me = playerBodies(this); for (const q of me) { q.ox = q.x - this.x; q.oz = q.z - this.z; } for (let n = 0; n < 3 && mv.length; n++) for (const q of me) { const S = Math.sin(q.yaw), C = Math.cos(q.yaw); if (q !== me[0] && this.mode !== 'walk' && this.mode !== 'dismount' && this.mode !== 'mount') continue; for (const o of mv) { const d = over(q, nx + q.ox, nz + q.oz, S, C, o); if (d > 0) push(out[0], out[1], d + .01); } }
     // swept test: however fast we go, a wall between the old and the new position stops the bike
     if (low) for (const [f, l] of [[0, 0], ...probes]) { const a = s * f + c * l, b = c * f - s * l; if (w.cross(this.x + a * .5, this.z + b * .5, nx + a, nz + b) && !w.cross(this.x + a * .5, this.z + b * .5, this.x + a, this.z + b)) { nx = this.x; nz = this.z; if (this.v > hit) { hit = this.v * .8; hx = -s; hz = -c; } break; } }
     if (w.cross(this.x, this.z, nx, nz) && low) { nx = this.x; nz = this.z; }
+    // whatever is left after the pushes: rather stand still, or not turn, than share space with something solid
+    if (this.mode !== 'fetch') { const b0 = this.bad(nx, nz, this.yaw, mv, low), py = this.py0 ?? this.yaw; if (b0 > 0) { const o = [[this.x, this.z, this.yaw], [nx, nz, py], [this.x, this.z, py]]; let m = b0, k = null; for (const e of o) { const b = this.bad(...e, mv, low); if (b < m - 1e-4) { m = b; k = e; if (!b) break; } } if (k) { if (k[0] === this.x && this.v) { hit = Math.max(hit, Math.min(3, Math.abs(this.v) * .7)); hx = -s * Math.sign(this.v); hz = -c * Math.sign(this.v); } nx = k[0]; nz = k[1]; this.yaw = k[2]; } } this.py0 = this.yaw; }
     let f = this.floor(nx, nz, this.y); if (f.side && !f.deck && f.side[0] > .45 && f.side[0] < 1.3) { const [e, px, pz] = f.side; nx -= px * (e + .02); nz -= pz * (e + .02); const im = (s * px + c * pz) * this.v; if (im > hit) { hit = im; hx = -px; hz = -pz; } f = this.floor(nx, nz, this.y); }
     if (!f.deck && f.k === 255) { let ok = false; for (const o of [.6, -.6, 1.2, -1.2, 1.57, -1.57]) { const a = this.yaw + o, tx = this.x + Math.sin(a) * .06, tz = this.z + Math.cos(a) * .06, q = this.floor(tx, tz, this.y); if ((q.deck || q.k !== 255) && !w.cross(this.x, this.z, tx, tz)) { nx = tx; nz = tz; f = q; ok = true; break; } } if (!ok) { nx = this.x; nz = this.z; f = this.floor(nx, nz, this.y); } hit = Math.max(hit, Math.min(3, this.v * .5)); this.v *= .9; }
     if (f.deck && f.edge && f.edge[0] < .5 && !this.air) { const e = .5 - f.edge[0], q = this.floor(nx - f.edge[1] * .7, nz - f.edge[2] * .7, this.y); if (!q.deck && (f.h > .6 || q.k === 255)) { nx += f.edge[1] * e; nz += f.edge[2] * e; const im = -(s * f.edge[1] + c * f.edge[2]) * this.v; if (im > .3) { const sd = Math.sign(s * f.edge[2] - c * f.edge[1]); this.yaw += -sd * Math.min(.5, im * .06); this.v *= .985; this.hit = Math.max(this.hit, im * .3); } } }
     return { nx, nz, f, hit, hx, hz };
+  }
+  /** How far would the outline (wheels, grips, body) be inside walls or vehicles at this pose? */
+  bad(x, z, yaw, mv, low) {
+    const S = Math.sin(yaw), C = Math.cos(yaw), y0 = this.yaw, x0 = this.x, z0 = this.z; let n = 0; if (low) { const l = -Math.sin(this.lean), h = l * 1.0; for (const [f, t] of [[.95, 0], [.5, h + .35], [.5, h - .35], [-.8, 0], [.05, l * 1.45 + .15], [.05, l * 1.45 - .15]]) if (this.w.cross(x, z, x + S * f + C * t, z + C * f - S * t)) n++; }
+    this.yaw = yaw; this.x = x; this.z = z; const q = playerBodies(this)[0]; this.yaw = y0; this.x = x0; this.z = z0; for (const o of mv) { const d = over(q, q.x, q.z, S, C, o); if (d > .012) n += d; } return n;
   }
   settle(nx, nz, f, dt) { // wheel heights, pitch and suspension
     const { F, B } = this.dim;    this.x = nx; this.z = nz; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), hf = this.floor(nx + s * F, nz + c * F, this.y), hb = this.floor(nx + s * B, nz + c * B, this.y); let gy = (hf.h * -B + hb.h * F) / (F - B); const odd = Math.abs(hf.h - hb.h) > .7; if (odd) gy = f.h; const pt = odd ? 0 : Math.atan2(hf.h - hb.h, F - B);
@@ -115,7 +125,7 @@ export class Bike {
   fall(side, hx = 0, hz = 0) { this.mode = 'fall'; this.mt = 0; this.side = side || 1; this.hop = 0; const a = this.av, s = Math.sin(this.yaw), c = Math.cos(this.yaw), wall = hx * s + hz * c < -.4; a.x = this.x; a.z = this.z; a.y = this.y; a.yaw = this.yaw; this.bs = -this.side; a.v = wall ? -1.3 : clamp(this.v * .6, 1.7, 4.4); this.v = wall ? -.4 : this.v * .5; this.w.on?.('crash'); }
   toggleWalk() { if (this.air) return; if (this.mode === 'ride' && Math.abs(this.v) < 3.2) { this.bs = 1; if (this.w.blocked(...this.besidePos())) this.bs = -1; this.mode = 'dismount'; this.mt = 0; this.v = 0; const p = this.besidePos(); Object.assign(this.av, { x: p[0], z: p[1], yaw: this.yaw, v: 0 }); } else if (this.mode === 'walk') { this.mode = 'mount'; this.mt = 0; this.v = 0; } }
   besidePos() { const o = this.dim.side * (this.bs || 1); return [this.x + Math.cos(this.yaw) * o + Math.sin(this.yaw) * this.dim.fwd, this.z - Math.sin(this.yaw) * o + Math.cos(this.yaw) * this.dim.fwd]; }
-  moveAv(dx, dz) { const a = this.av; let nx = a.x + dx, nz = a.z + dz; const push = (px, pz, d) => { nx += px * d; nz += pz * d; }; for (let i = 0; i < 2; i++) { this.w.walls(nx, nz, .30, push); this.w.ground.solids(nx, nz, .24, push); } if (this.w.cross(a.x, a.z, nx, nz)) return false; const f = this.floor(nx, nz, a.y); if (f.k === 255 && !f.deck) return false; a.x = nx; a.z = nz; return true; }
+  moveAv(dx, dz) { const a = this.av; let nx = a.x + dx, nz = a.z + dz; const push = (px, pz, d) => { nx += px * d; nz += pz * d; }; const down = this.mode === 'fall' || this.mode === 'getup', S = Math.sin(a.yaw), C = Math.cos(a.yaw), me = { y: a.y, hl: down ? .85 : .25, hw: .28 }, mv = this.w.movers(nx, nz); for (let i = 0; i < 2; i++) { for (const o of mv) { const d = over(me, nx, nz, S, C, o); if (d > 0) push(out[0], out[1], d); } this.w.walls(nx, nz, .30, push); this.w.ground.solids(nx, nz, .24, push); if (down) for (const k of [.62, -.62]) this.w.walls(nx + S * k, nz + C * k, .24, push); } if (this.w.cross(a.x, a.z, nx, nz)) return false; const f = this.floor(nx, nz, a.y); if (f.k === 255 && !f.deck) return false; a.x = nx; a.z = nz; return true; }
   step(dt, i) {
     this.mt += dt; const m = this.mode, a = this.av; this.sprint = false;
     if (m === 'ride') return this.ride(dt, i);
