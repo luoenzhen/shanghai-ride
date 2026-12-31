@@ -2,7 +2,7 @@ import * as T from 'three';
 import { G, COMMON } from './shading.js';
 import { buf } from './util.js';
 export const MODES = {
-  day: { sun: [.90, .335, .27], sunCol: [1., .70, .42], sunI: 12, env: 3.0, haze: [.62, .60, .62], hazeSun: [1.7, .90, .38], fog: [.00021, 230, .9, .00001], bounce: [1.25, 1.25, 1.32], glow: [0, 0, 0], exposure: 1.0, wet: 0, skyGain: 1.0, u: .60718 },
+  day: { sun: [.90, .335, .27], sunCol: [1., .775, .54], sunI: 11.5, env: 3.0, haze: [.62, .60, .62], hazeSun: [1.7, .90, .38], fog: [.00021, 230, .9, .00001], bounce: [1.25, 1.25, 1.32], glow: [0, 0, 0], exposure: 1.0, wet: 0, skyGain: 1.0, u: .60718 },
   night: { sun: [-.3, .8, .5], sunCol: [.4, .5, .8], sunI: .0, env: .085, haze: [.034, .036, .052], hazeSun: [0, 0, 0], fog: [.00045, 150, .9, .00001], bounce: [.050, .042, .038], glow: [.42, .27, .13], exposure: 1.28, wet: 1, skyGain: .032, u: .59 },
 };
 export async function loadSkies(renderer, tex) {
@@ -14,6 +14,7 @@ export async function loadSkies(renderer, tex) {
   }
   const mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: true, uniforms: { ...G, tSky: { value: null }, uShift: { value: 0 }, uGain: { value: 1 } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}',
     fragmentShader: 'varying vec3 d;uniform sampler2D tSky;uniform float uShift,uGain;' + COMMON + `void main(){vec3 r=normalize(d);float el=asin(clamp(r.y,-1.,1.));el-=mix(mix(.22,.075,uNight),0.,smoothstep(0.,1.3,el));float v=.5-el/3.14159265;float u=atan(r.z,r.x)/6.2831853+.5+uShift;vec2 uv=vec2(u,1.-v/.54);uv.y=max(uv.y,.004);vec2 gx=dFdx(uv),gy=dFdy(uv);if(abs(gx.x)>.5)gx.x-=sign(gx.x);if(abs(gy.x)>.5)gy.x-=sign(gy.x);vec3 e=textureGrad(tSky,uv,gx,gy).rgb;e*=e;vec3 c=e/(1.004-e)*uGain;
+    if(uNight<.5){float l=dot(c,vec3(.3,.5,.2));c=max(mix(vec3(l),c,1.55),0.)*vec3(.94,1.,1.08);c*=mix(.72,1.12,smoothstep(.25,1.1,l));}
     if(uNight>.5){c*=vec3(.75,.80,1.15);c+=vec3(.085,.052,.034)*exp(-max(r.y,0.)*5.5)*(.7+.6*fbm(r.xz*3.+uTime*.01));c+=vec3(.03,.02,.026)*exp(-max(r.y,0.)*1.6)*(.5+fbm(r.xz/max(r.y+.25,.1)*1.3+uTime*.006));}
     else{float m=max(dot(r,uSun),0.);c+=uSunCol*(smoothstep(.99962,.99978,m)*60.+pow(m,900.)*1.6);}
     float hz=exp(-max(r.y,0.)*mix(8.,13.,uNight));float m2=max(dot(r,uSun),0.);c=mix(c,uHaze+uHazeSun*(pow(m2,5.)*.45+pow(m2,40.)*.9),hz*.92);gl_FragColor=vec4(c,1.);}` });

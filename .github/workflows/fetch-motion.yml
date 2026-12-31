@@ -1,0 +1,19 @@
+name: Fetch open data (motion capture)
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/fetch-motion.yml]
+permissions: {contents: write}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone -q --depth 1 https://github.com/una-dinosauria/cmu-mocap /tmp/m
+          mkdir -p raw; cd /tmp/m; ls | head; find . -name "*.txt" -size -2M -exec cp {} $GITHUB_WORKSPACE/raw/ \;
+          for f in 02_01 05_01 07_01 07_02 07_04 07_12 08_01 08_02 08_04 08_10 12_01 12_02 16_15 16_21 16_31 16_32 16_47 35_01 35_02 35_28 36_02 36_10 38_01 39_01 39_12 43_01 45_01 46_01 47_01 49_01 55_04 69_01 91_01 91_04 91_12 91_16 91_22 105_29 114_13 132_23 136_21 137_29 141_16 141_19 141_25 143_32 144_33; do p=$(find . -name "$f.bvh" | head -1); [ -n "$p" ] && cp "$p" $GITHUB_WORKSPACE/raw/ || echo "no $f"; done
+          ls -la $GITHUB_WORKSPACE/raw | head -70
+      - run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git checkout --orphan raw-motion; git rm -rq --cached .; git add -f raw; git commit -qm "CMU motion capture walks"; git push -f origin raw-motion

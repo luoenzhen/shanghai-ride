@@ -5,7 +5,7 @@ import { buf, json } from './util.js';
 const M = new T.Matrix4(), Q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3();
 /** A set of instanced meshes that share one list of transforms. */
 export class Pool {
-  constructor(scene, parts, cap, cast = true, tint = false) { this.cap = cap; this.n = 0; this.ms = parts.map(([g, m]) => { const q = new T.InstancedMesh(g, m, cap); q.frustumCulled = false; q.castShadow = cast; q.receiveShadow = true; q.instanceMatrix.setUsage(T.DynamicDrawUsage); q.count = 0; q.layers.set(1); if (tint) { q.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); } scene.add(q); return q; }); this.a = this.ms[0].instanceMatrix.array; }
+  constructor(scene, parts, cap, cast = true, tint = false) { this.cap = cap; this.n = 0; this.ms = parts.map(([g, m]) => { const q = new T.InstancedMesh(g, m, cap); q.frustumCulled = false; q.castShadow = cast; q.receiveShadow = true; q.instanceMatrix.setUsage(T.DynamicDrawUsage); q.count = 0; q.layers.set(1); q.userData.lod = 0; q.onBeforeShadow = (r, o, c, sc) => { const w = sc.right; if ((w < 20 && q.userData.lod > 0) || (w < 100 && q.userData.lod > 1) || (w > 100 && q.userData.near)) q.count = 0; }; q.onAfterShadow = () => { q.count = this.n; }; if (tint) { q.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); } scene.add(q); return q; }); this.a = this.ms[0].instanceMatrix.array; }
   begin() { this.n = 0; }
   add(x, y, z, r, s) { if (this.n >= this.cap) return -1; const c = Math.cos(r) * s, d = Math.sin(r) * s, a = this.a, o = this.n * 16; a[o] = c; a[o + 1] = 0; a[o + 2] = -d; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = s; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = d; a[o + 9] = 0; a[o + 10] = c; a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1; return this.n++; }
   mat(m) { if (this.n >= this.cap) return -1; m.toArray(this.a, this.n * 16); return this.n++; }
@@ -39,9 +39,9 @@ export async function loadTrees(tex) {
 export class Props {
   constructor(scene, trees, props, q) {
     this.pools = { tree: {} }; const mk = (n, cap, cast) => new Pool(scene, partsOf(props, n), cap, cast);
-    for (const k of ['plane', 'park']) this.pools.tree[k] = trees[k].map((L, lod) => L.map(p => new Pool(scene, p, [60, 260, 1500][lod], true)));
+    for (const k of ['plane', 'park']) this.pools.tree[k] = trees[k].map((L, lod) => L.map(p => { const P_ = new Pool(scene, p, [60, 260, 1500][lod], true); P_.ms.forEach(m => m.userData.lod = lod); return P_; }));
     Object.assign(this.pools, { lamp: mk('lamp', 700, true), signal: mk('signal', 160, true), rail: mk('rail', 900, true), bike: mk('sharebike', 260, true), bin: mk('bin', 40, true), ubox: mk('ubox', 40, true), wall: mk('fence', 900, true), bush: new Pool(scene, [trees.park[2][0][1]], 700, true) });
-    this.lamps = []; this.last = [1e9, 0, 0]; this.q = q;
+    for (const n of ['rail', 'bike', 'bin', 'ubox', 'wall']) this.pools[n].ms.forEach(m => m.userData.near = 1); this.pools.lamp.ms.forEach(m => { if (m.material.name === 'lampglass') { m.layers.enable(0); m.castShadow = false; } }); this.pools.signal.ms.forEach(m => m.layers.enable(0)); this.lamps = []; this.last = [1e9, 0, 0]; this.q = q;
   }
   update(ground, x, z, yaw, decks, force) {
     const L = this.last; if (!force && !ground.dirty && Math.hypot(x - L[0], z - L[1]) < 7 && Math.abs(Math.sin((yaw - L[2]) / 2)) < .09) return false; ground.dirty = false; this.last = [x, z, yaw];
@@ -60,7 +60,7 @@ export class Props {
       else if (ty === 9) { if (d2 < 14400) p.ubox.add(a[i], .13, a[i + 1], r, 1.25); if (d2 < 100) this.solid.push(a[i], a[i + 1], .45); }
       else if (ty === 8) { if (d2 < 40000) p.bush.add(a[i], -.75 * s, a[i + 1], r, s * .19); } } }
     for (const l of decks.lamps) { const d2 = (l[0] - x) ** 2 + (l[2] - z) ** 2; if (d2 < 48400) this.lamps.push(l[0], l[1], l[2], l[3]); if (d2 < 250000) p.lamp.add(l[0], l[1], l[2], l[3], 1); }
-    all.forEach(k => k.end()); return true;
+    all.forEach(k => k.end()); this.signs && this.signs.update(x, z, fx, fz); return true;
   }
 }
 /** Top-down light map: every lamp, shop front and headlight near the player is splatted into one texture. */
@@ -71,4 +71,15 @@ export class LocalLight {
     const m = new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, side: T.DoubleSide, vertexShader: `attribute vec4 a,c;varying vec2 p;varying vec4 vc;uniform vec2 o;uniform float s;void main(){p=position.xy;vc=c;float e=c.a<0.?1.:1.;vec2 d=vec2(sin(a.w),cos(a.w));vec2 q=position.xy*(c.a>1.5?vec2(4.2,13.):c.a>.5?vec2(a.z*.55+3.,7.):vec2(a.z));vec2 w=a.xy+vec2(d.y,-d.x)*q.x+d*(c.a>1.5?q.y+12.:c.a>.5?q.y+5.:q.y);vec2 u=(w-o)*s*2.;gl_Position=vec4(u.x,u.y,0.,1.);}`, fragmentShader: `varying vec2 p;varying vec4 vc;void main(){float f;if(vc.a>1.5){float y=p.y*.5+.5;f=exp(-pow(p.x/(.22+.75*y),2.)*2.2)*smoothstep(0.,.12,y)*pow(1.-y,1.3)*1.6;}else if(vc.a>.5){float y=p.y*.5+.5;f=smoothstep(1.,.6,abs(p.x))*exp(-y*4.2)*(1.-y);}else{float r=dot(p,p);f=pow(max(1.-r,0.),2.)/(1.+r*5.);}gl_FragColor=vec4(vc.rgb*f,1.);}`, uniforms: { o: { value: new T.Vector2() }, s: { value: 1 / this.size } } }); this.m = m; const q = new T.Mesh(g, m); q.frustumCulled = false; this.scene.add(q); G.tLocal.value = this.rt.texture;
   }
   render(r, x, z, fill) { const s = 320 / 640; x = Math.round(x / s) * s; z = Math.round(z / s) * s; this.n = 0; fill((px, pz, rad, ang, cr, cg, cb, k) => { if (this.n >= this.N) return; const i = this.n++ * 4; this.a.array[i] = px; this.a.array[i + 1] = pz; this.a.array[i + 2] = rad; this.a.array[i + 3] = ang; this.c.array[i] = cr; this.c.array[i + 1] = cg; this.c.array[i + 2] = cb; this.c.array[i + 3] = k; }); this.g.instanceCount = this.n; this.a.needsUpdate = this.c.needsUpdate = true; this.m.uniforms.o.value.set(x, z); G.uLocal.value.set(x, z, 1 / this.size, 0); const t = r.getRenderTarget(); r.setRenderTarget(this.rt); r.setClearColor(0, 1); r.clear(); r.render(this.scene, this.cam); r.setRenderTarget(t); }
+}
+
+/** Vertical shop signs that stick out over the pavement. */
+export class Signs {
+  constructor(scene, tex, shops) {
+    const g = new T.BoxGeometry(.17, 3.1, .82); g.translate(0, 0, .72); const n = g.attributes.normal, u = g.attributes.uv; for (let i = 0; i < u.count; i++) if (Math.abs(n.getX(i)) < .5) u.setXY(i, .04, .02);
+    const m = lit(new T.MeshStandardMaterial({ map: tex, roughness: .4 }), s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cell;varying float vC;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv=vec2((floor(cell)+uv.x)/32.,1.-uv.y);vC=fract(cell);'); s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\nvarying float vC;').replace('#include <emissivemap_fragment>', 'float fl=vC>.93?step(.25,h21(vec2(floor(uTime*9.),vC))):1.;totalEmissiveRadiance+=diffuseColor.rgb*uNight*(1.1+vC*1.6)*fl*3.;'); }, 'vs');
+    this.P = new Pool(scene, [[g, m]], 420, true); this.P.ms[0].layers.enable(0); this.P.ms[0].userData.near = 1; this.c = new T.InstancedBufferAttribute(new Float32Array(420), 1); g.setAttribute('cell', this.c); this.grid = new Map(); const h = a => { a = Math.sin(a * 127.1 + 311.7) * 43758.5; return a - Math.floor(a); };
+    for (let i = 0; i < shops.length; i += 6) { const [x, z, nx, nz, L, sd] = shops.subarray(i, i + 6), k = Math.floor(L / 7.5), busy = x > -1500 && x < 1300 && z > -1700 && z < 700 ? .62 : .26; for (let j = 0; j < k; j++) { const r = h(x * 1.3 + z * .7 + j * 9.1); if (r > busy) continue; const o = ((j + .5) / k - .5) * L, X = x - nz * o, Z = z + nx * o, c = Math.floor(X / 60) + '_' + Math.floor(Z / 60); let l = this.grid.get(c); if (!l) this.grid.set(c, l = []); l.push([X, 5.3 + h(r * 77) * 1.7, Z, Math.atan2(nx, nz), Math.floor(h(r * 31) * 32) + h(r * 57) * .98, .8 + h(r * 13) * .45]); } }
+  }
+  update(x, z, fx, fz) { this.P.begin(); const cx = Math.floor(x / 60), cz = Math.floor(z / 60); for (let r = 0; r <= 4; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const l = this.grid.get((cx + i) + '_' + (cz + j)); if (l) for (const s of l) { const dx = s[0] - x, dz = s[2] - z, d = Math.hypot(dx, dz); if (d > 40 && dx * fx + dz * fz < d * .45) continue; const n = this.P.add(s[0], s[1], s[2], s[3], s[5]); if (n >= 0) this.c.array[n] = s[4]; } } this.P.end(); this.c.needsUpdate = true; }
 }

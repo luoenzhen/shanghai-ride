@@ -34,7 +34,7 @@ OUT.append(join(S,"signal"))
 R = [tube([(0,-1,0),(0,-1,1.08)],.028,white,8), tube([(0,-1,1.0),(0,1,1.0)],.022,white,8), tube([(0,-1,.18),(0,1,.18)],.022,white,8), lathe([(0,.13),(.05,.12),(.06,.0)],(0,-1,0),(0,0,1),white,12)]+[tube([(0,-1+.2*k,.18),(0,-1+.2*k,1.0)],.0085,white,5) for k in range(1,10)]
 OUT.append(join(R,"rail"))
 stone = mat("fencestone",(.42,.40,.37),.85); iron = mat("fenceiron",(.02,.022,.022),.5,.5)
-W_ = [rbox((0,0,.32),(.24,4.0,.64),stone,.012), rbox((0,0,.66),(.30,4.02,.07),stone,.012), rbox((0,-1.98,1.05),(.36,.36,2.1),stone,.015), rbox((0,-1.98,2.13),(.46,.46,.09),stone,.02), rbox((0,0,.86),(.035,3.7,.045),iron,.004), rbox((0,0,1.82),(.035,3.7,.045),iron,.004)]
+W_ = [rbox((0,0,.32),(.24,4.0,.64),stone,.012,seg=1), rbox((0,0,.66),(.30,4.02,.07),stone,.012,seg=1), rbox((0,-1.98,1.05),(.36,.36,2.1),stone,.015,seg=1), rbox((0,-1.98,2.13),(.46,.46,.09),stone,.02,seg=1), rbox((0,0,.86),(.035,3.7,.045),iron,.004,seg=1), rbox((0,0,1.82),(.035,3.7,.045),iron,.004,seg=1)]
 for k in range(24): W_ += [tube([(0,-1.72+.15*k,.68),(0,-1.72+.15*k,1.98)],[.0095,.0095],iron,5), tube([(0,-1.72+.15*k,1.98),(0,-1.72+.15*k,2.07)],[.017,.001],iron,5,cap=False)]
 OUT.append(join(W_,"fence"))
 bike.MATS.clear(); B = bike.build(); b = join(B,"sharebike"); c = sum(len(p.vertices)-2 for p in b.data.polygons); bpy.context.view_layer.objects.active = b

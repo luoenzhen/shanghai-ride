@@ -23,7 +23,7 @@ float skyVis(vec3 wp,vec3 n){
 vec3 localLight(vec3 wp,vec3 n){
   vec2 q=(wp.xz+n.xz*1.8-uLocal.xy)*uLocal.z+.5; vec2 e=smoothstep(vec2(0.),vec2(.12),q)*smoothstep(vec2(1.),vec2(.88),q);
   float up=clamp(wp.y-.6,0.,60.); float f=e.x*e.y;
-  vec3 near=texture2D(tLocal,q).rgb*exp(-up/5.5)*(.62+.38*n.y); return mix(uGlow*exp(-up/11.),near+uGlow*.25*exp(-up/14.),f);
+  vec3 near=texture2D(tLocal,q).rgb*exp(-up/6.5)*(.72+.28*n.y); return mix(uGlow*exp(-up/11.),near+uGlow*.5*exp(-up/14.),f);
 }
 vec3 haze(vec3 c,vec3 wp){
   vec3 v=wp-cameraPosition; float d=length(v); vec3 r=v/max(d,1e-3); float H=uFog.y,k=r.y*d/H; float s=abs(k)<.001?d:d*(1.-exp(-k))/k;

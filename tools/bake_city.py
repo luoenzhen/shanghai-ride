@@ -89,7 +89,7 @@ while q:
 strips = []; flat = []
 for w in ways:
     hs = [H[n] for n in w.n]
-    if max(hs) > 0.05 and not w.area:
+    if (max(hs) > 0.05 or w.br) and not w.area:
         pts = []
         for (a,b,ha,hb) in zip(w.p, w.p[1:], hs, hs[1:]):
             k = max(1, int(math.dist(a,b)//14))
@@ -116,6 +116,8 @@ for w in flat:
 for w in strips:   # the first metres of a ramp still need ground under them
     low = [p for p in w.s3 if p[2] < .2]
     if len(low) > 1 and w.c <= 10: asph.append((LineString([p[:2] for p in low]).buffer(w.w/2, cap_style="flat"), w))
+# roads that are not bridges must never fall into mapped water
+waterU = waterU.difference(unary_union([g for g,w in asph+paved if w.c <= 11 and not w.br]).buffer(1.2))
 asphU = unary_union([g for g,_ in asph]).buffer(5, quad_segs=4).buffer(-5, quad_segs=4).difference(waterU)
 asphT = STRtree([g for g,_ in asph])
 print("asphalt km2", asphU.area/1e6)
@@ -238,6 +240,7 @@ print("infill buildings", len(fill)); res += fill
 bt = STRtree([r[0] for r in res])
 
 # ---------- write buildings ----------
+shopW = [w for w in flat if (w.c <= 8 or w.c == 11) and not w.area]; shopL = [LineString(w.p) for w in shopW]; shopT = STRtree(shopL)
 def ring(p):
     c = list(p.exterior.coords)[:-1]
     return c if p.exterior.is_ccw else c[::-1]
@@ -250,8 +253,8 @@ for p, s, h, mh, nm, cu in res:
         L = math.dist(a,b); m = Point((a[0]+b[0])/2+(b[1]-a[1])/L*7, (a[1]+b[1])/2-(b[0]-a[0])/L*7) if L > .1 else None
         f = 0
         if L > 4 and mh < 1:
-            k = roadBT.nearest(m); d = roadsB[k].distance(m); w = roadBW[k]
-            if d < w.w/2+9: f = 1 if w.c <= 6 or random.Random(int(k)).random() < .55 else 2
+            k = shopT.nearest(m); d = shopL[k].distance(m); w = shopW[k]
+            if d < w.w/2+(16 if w.c == 11 else 9): f = 1 if w.c <= 6 or w.c == 11 or random.Random(int(k)).random() < .55 else 2
         fl.append(f)
     off = [(round((x-cx)*50), round((y-cy)*50)) for x,y in c]
     if any(abs(v) > 32700 for o in off for v in o): continue
@@ -337,7 +340,12 @@ for k,z in enumerate(zebra):
         g,o = asph[q]
         if o is not z[5] and o.name != z[5].name and o.c <= 9 and g.contains(p): bad = True; break
     keep.append(not bad)
-stops = [s for s in stops if True]
+used = set()
+for k in sorted(range(len(zebra)), key=lambda k: -zebra[k][3]):   # one crossing per corner: the widest wins
+    if not keep[k]: continue
+    z = zebra[k]; clash = [q for q in zT.query(Point(z[0],z[1]).buffer(8)) if q in used and math.dist(zebra[q][:2],z[:2]) < 7.5]
+    if any(abs(math.sin(zebra[q][2]-z[2])) > .3 or math.dist(zebra[q][:2],z[:2]) < 3.2 for q in clash): keep[k] = False
+    else: used.add(k)
 jzone = unary_union([Point(pos[n]).buffer(jr[n]+7.5) for n in JN]); prepare(jzone)
 print("junctions", len(JN), "zebra", sum(keep))
 def rect(x,y,an,l,w): 
@@ -436,7 +444,7 @@ for w in flat:
                         if freeSpot(X,Y,.8): props.append((X,Y,6,an+math.pi/2+r.uniform(-.13,.13),1))
                 else: props.append((x,y,ty,an+(0 if sd>0 else math.pi),1))
 # compound walls and railings where a block is open to the pavement
-pedAll = unary_union([g for g,w in paved if w.c == 11]+plaza+parks).buffer(1); prepare(pedAll); wallT = 0
+pedAll = unary_union([g for g,w in paved if w.c == 11]+plaza+parks).buffer(1); prepare(pedAll); wallT = 0; quay = river.buffer(150); prepare(quay)
 for w in flat:
     if w.area or w.c > 9 or w.c < 2: continue
     l = LineString(w.p); r = random.Random(w.id+5)
@@ -446,7 +454,7 @@ for w in flat:
         while s < l.length-6:
             P = l.interpolate(s); A = l.interpolate(s-2); C_ = l.interpolate(s+2); an = math.atan2(C_.y-A.y, C_.x-A.x); f = lambda a,k: (P.x-math.sin(an)*(o+k*sd)+math.cos(an)*a, P.y+math.cos(an)*(o+k*sd)+math.sin(an)*a); s += 4.
             c = Point(f(0,0)); 
-            if abs(math.dist((A.x,A.y),(C_.x,C_.y))-4) > .04 or jzone.contains(P) or pedAll.contains(c): continue
+            if abs(math.dist((A.x,A.y),(C_.x,C_.y))-4) > .04 or jzone.contains(P) or pedAll.contains(c) or quay.contains(c): continue
             if any(asphU.contains(Point(f(a,k))) or waterU.contains(Point(f(a,k))) for a in (-2.6,0,2.6) for k in (-.6,1.5)): continue
             if any(res[i][0].distance(c) < 2.9 for i in bt.query(c.buffer(3))): continue
             props.append((c.x,c.y,5,an+(0 if sd>0 else math.pi),1)); wallT += 1
