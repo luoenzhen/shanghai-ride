@@ -1,0 +1,19 @@
+name: Fetch open data (buildings with heights)
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/fetch-buildings.yml, tools/fetch_buildings.py]
+permissions: {contents: write}
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q geopandas pyogrio overturemaps
+          mkdir -p raw; for t in building building_part; do overturemaps download --bbox=121.420,31.185,121.545,31.265 -f geojsonseq --type=$t -o raw/ov_$t.jsonl || true; done
+          wc -l raw/*.jsonl; head -c 1500 raw/ov_building.jsonl; gzip -9 raw/*.jsonl
+          BBOX=121.418,31.183,121.547,31.267 python tools/fetch_buildings.py; ls -la raw
+      - run: |
+          git config user.name github-actions; git config user.email actions@github.com
+          git checkout --orphan raw-buildings; git rm -rq --cached .; git add -f raw; git commit -qm "Open building footprints with heights"; git push -f origin raw-buildings
