@@ -24,6 +24,10 @@ Pick the bicycle or the electric bike on the start screen, or press `V` when sto
 
 If single-letter keys do nothing, a browser extension such as Vimium is probably taking them. The game claims the keyboard first, and the Controls page lights up every key it hears.
 
+## People, bins and leaves
+
+Fourteen pedestrians (`tools/people.py`, `tools/clips.py`): eight adults, two grandparents, a schoolboy, a small girl, a security guard and a street sweeper. They walk alone, as couples hand in hand, as parents or grandparents with children, with a pram, or in groups; guards stand at the doors of banks, hotels and big shops. The sorting bins, pram, broom and fallen leaves are original models (`tools/street.py`), drawn after looking at photographs of Shanghai pavements. No photograph is used in the game.
+
 ## Checking the rules
 
 `tests/run.sh <runner>` rides blindly around five places and counts any time the rider or a pedestrian crosses a wall, or a pedestrian stands on a road. All three counts should be 0.

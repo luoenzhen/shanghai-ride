@@ -1,0 +1,86 @@
+"""Pedestrian motion: a captured gait per person, plus arms solved to fixed hand positions so that people can hold hands,
+share an umbrella, push a pram or sweep. All targets are in metres in the person's own space (x left, y up, z forward)."""
+import numpy as np, math, struct
+from bvh import cycle, sl
+MO = "/home/claude/w/rawmotion/raw/"; N = 32; NC = 8
+# 0 walk  1 umbrella (right hand)  2 standing  3 left hand held  4 right hand held  5 shared umbrella + left hand held  6 pushing a pram  7 both hands held
+MAP = {"pelvis":"Hips","spine_01":"LowerBack","spine_02":"Spine","spine_03":"Spine1","neck_01":"Neck1","head":"Head"}
+for s_,L_ in (("l","Left"),("r","Right")): MAP.update({"clavicle_"+s_:L_+"Shoulder","upperarm_"+s_:L_+"Arm","lowerarm_"+s_:L_+"ForeArm","hand_"+s_:L_+"Hand","thigh_"+s_:L_+"UpLeg","calf_"+s_:L_+"Leg","foot_"+s_:L_+"Foot","ball_"+s_:L_+"ToeBase"})
+CH = {"pelvis":"spine_01","spine_01":"spine_02","spine_02":"spine_03","spine_03":"neck_01","neck_01":"head"}
+for s_ in "lr": CH.update({"clavicle_"+s_:"upperarm_"+s_,"upperarm_"+s_:"lowerarm_"+s_,"lowerarm_"+s_:"hand_"+s_,"thigh_"+s_:"calf_"+s_,"calf_"+s_:"foot_"+s_,"foot_"+s_:"ball_"+s_})
+YUP = np.array([[1,0,0],[0,0,1],[0,-1,0]],float); I3 = np.eye(3); V = lambda *a: np.array(a,float)
+def short(a,b):
+    a = a/np.linalg.norm(a); b = b/np.linalg.norm(b); v = np.cross(a,b); c = a@b; K = np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); return I3+K+K@K/(1+c+1e-9)
+def ax(k,d):
+    a = math.radians(d); c,s = math.cos(a),math.sin(a); return np.array({"x":[[1,0,0],[0,c,-s],[0,s,c]],"y":[[c,0,s],[0,1,0],[-s,0,c]],"z":[[c,-s,0],[s,c,0],[0,0,1]]}[k])
+def broom(t):
+    """Bamboo broom at phase t: top end and bristle end. The game draws it with the same formula."""
+    s = math.sin(t); lift = max(0.,-math.cos(t)); return V(-.14+.05*s,1.30,.16), V(.42*s,.03+.10*lift,.86-.10*s*s)
+def clips(idx, s, B, par, order):
+    names = list(MAP); bi = {n:i for i,n in enumerate(names)}; kid = s["age"] < .2; still = s.get("still","phone"); out = []
+    c = cycle(MO+s["clip"]+".bvh",N); rh = {n: YUP@B[n] for n in names}
+    dt = {n: (rh[CH[n]]-rh[n]) if n in CH else {"head":V(0,1.,.1),"hand_l":rh["hand_l"]-rh["lowerarm_l"],"hand_r":rh["hand_r"]-rh["lowerarm_r"]}.get(n, V(0,-.05,1.)) for n in names}
+    leg = np.linalg.norm(rh["thigh_l"]-rh["calf_l"])+np.linalg.norm(rh["calf_l"]-rh["foot_l"]); AL = {n: short(dt[n],c["off"][MAP[n]]) for n in names}
+    for n in ("pelvis","spine_01","spine_02","spine_03","neck_01","head","clavicle_l","clavicle_r","foot_l","foot_r","ball_l","ball_r"): AL[n] = I3
+    # marker-based arms read as over-flexed on a clothed body: relax elbows, wrists and shoulders towards neutral
+    for L in ("Left","Right"):
+        sp,sh,ua,fo,ha = (c["R"][k].copy() for k in ("Spine1",L+"Shoulder",L+"Arm",L+"ForeArm",L+"Hand"))
+        for f in range(N):
+            S1 = sp[f]@sl(I3,sp[f].T@sh[f],.35); U1 = sl(ua[f],S1@(sh[f].T@ua[f]),.5); F1 = U1@sl(I3,ua[f].T@fo[f],.44); H1 = F1@sl(I3,fo[f].T@ha[f],.25)
+            c["R"][L+"Shoulder"][f],c["R"][L+"Arm"][f],c["R"][L+"ForeArm"][f],c["R"][L+"Hand"][f] = S1,U1,F1,H1
+    for sd in "lr": AL["hand_"+sd] = AL["lowerarm_"+sd]   # the capture has no hand direction of its own
+    base = {n: np.array([c["R"][MAP[n]][f] @ AL[n] for f in range(N)]) for n in names}
+    # remove any constant lean or twist that is only marker placement
+    for n in ("pelvis","spine_01","spine_02","spine_03","neck_01","head"):
+        u,_,v = np.linalg.svd(base[n].mean(0)); fix = (u@v).T; keep = ax("x",{"spine_03":3,"neck_01":5,"head":1}.get(n,1)+(4 if idx in (12,13) and n in ("spine_02","spine_03") else 0)); base[n] = np.array([keep @ fix @ r for r in base[n]])
+    stand = {}
+    for n in names: u,_,v = np.linalg.svd(base[n].mean(0)); stand[n] = u@v
+    for sd,g in (("l",1),("r",-1)):
+        stand["thigh_"+sd] = short(dt["thigh_"+sd],V(.045*g,-1,.02)); stand["calf_"+sd] = short(dt["calf_"+sd],V(.03*g,-1,-.05)); stand["foot_"+sd] = ax("y",9 if g > 0 else -12); stand["ball_"+sd] = stand["foot_"+sd]
+    hold = lambda S_,sd,u,f: {("upperarm_"+sd): S_ @ short(dt["upperarm_"+sd],V(*u)), ("lowerarm_"+sd): S_ @ short(dt["lowerarm_"+sd],V(*f)), ("hand_"+sd): S_ @ short(dt["hand_"+sd],V(*f))}
+    def solve(D, lo=None):
+        pos = {}
+        for n in order:
+            if n not in bi: continue
+            q = par[n]; pos[n] = rh[n]+(V(c["hip"][D["f"]][0]*.9,0,0)*leg if D["walk"] else 0) if q not in pos else pos[q]+D[q]@(rh[n]-rh[q])
+        return pos, min(min(pos["ball_"+sd][1]-rh["ball_"+sd][1], pos["foot_"+sd][1]-rh["foot_"+sd][1]) for sd in "lr")
+    def reach(D, pos, sd, T, hand, pole):
+        """Two-bone arm: put the wrist at T with the hand pointing along `hand`."""
+        S = pos["upperarm_"+sd]; a = np.linalg.norm(dt["upperarm_"+sd]); b = np.linalg.norm(dt["lowerarm_"+sd]); d = T-S; L = np.linalg.norm(d); L2 = min(L,(a+b)*.995); n = d/L; p = pole-n*(pole@n); p /= np.linalg.norm(p); k = (a*a+L2*L2-b*b)/(2*a*L2)
+        el = S+n*a*k+p*a*math.sqrt(max(0,1-k*k)); S_ = sl(I3,D["spine_03"],.5); w = S+n*L2; D["upperarm_"+sd] = short(S_@dt["upperarm_"+sd],el-S)@S_; F = short(D["upperarm_"+sd]@dt["lowerarm_"+sd],w-el)@D["upperarm_"+sd]; D["lowerarm_"+sd] = F; D["hand_"+sd] = short(F@dt["hand_"+sd],hand)@F
+    def arms(ci, t):
+        """side -> (wrist, hand direction, elbow pole)"""
+        held = lambda g: (V(.232*g,.700,.05),V(.34*g,.90,.12),V(.5*g,-.9,-.3)) if kid else (V(.272*g,.835,.045),V(.20*g,-.97,.10),V(.55*g,-.1,-1.))
+        if ci == 3: return {"l":held(1)}
+        if ci == 4: return {"r":held(-1)}
+        if ci == 5: return {"l":held(1),"r":(V(-.02,1.10,.30),V(.30,.55,.70),V(-.6,-1,-.1))}
+        if ci == 6: return {"l":(V(.17,1.00,.33),V(-.12,-.30,.95),V(.7,-.6,-.5)),"r":(V(-.17,1.00,.33),V(.12,-.30,.95),V(-.7,-.6,-.5))}
+        if ci == 7: return {"l":held(1),"r":held(-1)}
+        if (ci == 2 and still == "ease") or (ci == 0 and s.get("walk") == "back"): return {"l":(V(.085,.885,-.215),V(-.80,-.55,-.10),V(1.,.1,-.55)),"r":(V(-.085,.845,-.225),V(.80,-.50,-.10),V(-1.,.1,-.55))}
+        if ci == 2 and still == "sweep": a,b = broom(t); d = b-a; q = d/np.linalg.norm(d); return {"r":(a+d*.10+V(-.03,.03,-.05),V(.45,-.1,.8),V(-.8,-.6,-.2)),"l":(a+d*.36+V(.04,.05,-.06),V(-.4,-.3,.85),V(.8,-.6,-.3))}
+        return {}
+    dbg = {}
+    for ci in range(NC):
+        fr = []
+        for f in range(N):
+            t = 2*math.pi*f/N; D = {n: base[n][f] for n in names} if ci != 2 else dict(stand); D["f"] = f; D["walk"] = ci != 2
+            if ci == 1: D.update(hold(sl(I3,D["spine_03"],.5),"r",(-.30,-.88,.30),(.16,.80,.58)))
+            if ci == 2:
+                k = {"sweep":(6.,14.)}.get(still,(1.2,0)); sw = ax("z",1.2*math.sin(t)) @ ax("x",.8*math.sin(2*t)) @ (ax("y",8*math.sin(t)) @ ax("x",k[1]) if still == "sweep" else I3)
+                for n in ("spine_01","spine_02","spine_03","neck_01","clavicle_l","clavicle_r","upperarm_l","lowerarm_l","hand_l","upperarm_r","lowerarm_r","hand_r"): D[n] = sw @ D[n]
+                if still == "phone": D["head"] = sw @ ax("x",24+2*math.sin(t)) @ ax("y",5*math.sin(t)); D["neck_01"] = ax("x",12) @ D["neck_01"]; D.update(hold(sw,"r",(-.24,-.93,.26),(.30,.42,.85)))
+                elif still == "sweep": D["head"] = sw @ ax("x",16)
+                else: D["neck_01"] = ax("y",(16 if idx == 8 else 7)*math.sin(t)) @ D["neck_01"]; D["head"] = ax("y",(34 if idx == 8 else 16)*math.sin(t)) @ ax("x",(-8 if kid else 2)) 
+            pos,low = solve(D); fr.append([D,pos,low])
+        lows = np.array([x[2] for x in fr]); lows = np.convolve(np.r_[lows[-1:],lows,lows[:1]],[.2,.6,.2],"valid")
+        for f,(q,lo) in enumerate(zip(fr,lows)):
+            D,pos,_ = q; A = arms(ci,2*math.pi*f/N)
+            for sd,(T,h,p) in A.items(): reach(D,pos,sd,T+V(0,lo,0),h/np.linalg.norm(h),p)
+            if A: q[1] = solve(D)[0]
+        dbg[ci] = {sd: np.mean([x[1]["hand_"+sd]-V(0,l,0) for x,l in zip(fr,lows)],0) for sd in "lr"}
+        for (D,pos,_),lo in zip(fr,lows):
+            m = np.zeros((len(names),3,4),np.float32)
+            for n in names: m[bi[n],:,:3] = D[n]; m[bi[n],:,3] = pos[n]-V(0,lo,0)-D[n]@rh[n]
+            out.append(m)
+    print("CLIPS",idx,"height %.2f shoulder %.2f"%(B["head"][2]+.2 if not kid else B["head"][2]+.17,B["upperarm_l"][2]),"walk %.2f m/s"%(c["stride"]*leg/c["dur"]),{k:{a:b.round(2).tolist() for a,b in v.items()} for k,v in dbg.items() if k in (3,5,6)},flush=True)
+    return np.array(out,np.float32).astype(np.float16), [c["dur"],c["stride"]*leg,*dbg[1]["r"],*dbg[5]["r"]]

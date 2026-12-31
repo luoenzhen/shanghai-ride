@@ -2,6 +2,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lit, G } from './shading.js';
 import { buf, json } from './util.js';
+import { addSolid, binSolid } from './ground.js';
+const binStyle = (x, z) => { const h = Math.sin(Math.floor(x / 380) * 12.9 + Math.floor(z / 380) * 78.2) * 43758.5; return Math.floor((h - Math.floor(h)) * 3); }; // each neighbourhood buys one model
 const M = new T.Matrix4(), Q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3();
 /** A set of instanced meshes that share one list of transforms. */
 export class Pool {
@@ -37,17 +39,25 @@ export async function loadTrees(tex) {
 }
 /** Places everything the bake put on the pavement around the player, with distance LOD. */
 export class Props {
-  constructor(scene, trees, props, q) {
+  constructor(scene, trees, props, street, graph, q) {
+    this.g = graph; this.malls = graph.ways.filter(w => w.c === 11);
     this.pools = { tree: {} }; const mk = (n, cap, cast) => new Pool(scene, partsOf(props, n), cap, cast);
     for (const k of ['plane', 'park']) this.pools.tree[k] = trees[k].map((L, lod) => L.map(p => { const P_ = new Pool(scene, p, [60, 260, 1500][lod], true); P_.ms.forEach(m => m.userData.lod = lod); return P_; }));
-    Object.assign(this.pools, { lamp: mk('lamp', 700, true), signal: mk('signal', 160, true), rail: mk('rail', 900, true), bike: mk('sharebike', 260, true), bin: mk('bin', 40, true), ubox: mk('ubox', 40, true), wall: mk('fence', 900, true), bush: new Pool(scene, [trees.park[2][0][1]], 700, true) });
-    for (const n of ['rail', 'bike', 'bin', 'ubox', 'wall']) this.pools[n].ms.forEach(m => m.userData.near = 1); this.pools.lamp.ms.forEach(m => { if (m.material.name === 'lampglass') { m.layers.enable(0); m.castShadow = false; } }); this.pools.signal.ms.forEach(m => m.layers.enable(0)); this.lamps = []; this.last = [1e9, 0, 0]; this.q = q;
+    Object.assign(this.pools, { lamp: mk('lamp', 700, true), signal: mk('signal', 160, true), rail: mk('rail', 900, true), bike: mk('sharebike', 260, true), bin: ['bin_a', 'bin_b', 'bin_c'].map(n => new Pool(scene, partsOf(street, n), 40, true)), ubox: mk('ubox', 40, true), wall: mk('fence', 900, true), bush: new Pool(scene, [trees.park[2][0][1]], 700, true) });
+    for (const n of ['rail', 'bike', 'ubox', 'wall']) this.pools[n].ms.forEach(m => m.userData.near = 1); this.pools.bin.forEach(b => b.ms.forEach(m => m.userData.near = 1)); this.pools.lamp.ms.forEach(m => { if (m.material.name === 'lampglass') { m.layers.enable(0); m.castShadow = false; } }); this.pools.signal.ms.forEach(m => m.layers.enable(0)); this.lamps = []; this.last = [1e9, 0, 0]; this.q = q;
+  }
+  /** Sorting bins beside every fourth street lamp and along pedestrian streets, wherever there is clear pavement. */
+  addBins(gr, t) {
+    t.bins = 1; const a = t.props, out = [], free = (x, z) => { for (const [u, v] of [[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]]) { const k = gr.kindAt(x + u, z + v); if (k < 1 || k > 5) return false; } for (let i = 0; i < a.length; i += 5) if (Math.abs(a[i] - x) < 1.35 && Math.abs(a[i + 1] - z) < 1.35) return false; return out.every(o => Math.hypot(o[0] - x, o[1] - z) > 25) && !this.wall?.(x, z); };
+    for (let i = 0; i < a.length; i += 5) if (a[i + 2] === 2 && Math.abs(Math.round(a[i] * 7 + a[i + 1] * 13)) % 4 === 0) { const r = a[i + 3], c = Math.cos(r), s = -Math.sin(r); for (const g of [1.7, -1.7]) { const x = a[i] - s * g - c * .35, z = a[i + 1] + c * g - s * .35; if (free(x, z)) { out.push([x, z, 7, r + Math.PI / 2, 1]); break; } } }
+    const m = gr.meta, X0 = m.x0 + t.i * m.ts, Z1 = -(m.y0 + t.j * m.ts), g = this.g; for (const w of this.malls) { let acc = 20; for (let k = 0; k < w.n.length - 1; k++) { const p = w.n[k], q = w.n[k + 1], dx = g.X[q] - g.X[p], dz = g.Z[q] - g.Z[p], L = Math.hypot(dx, dz) || 1; for (; acc < L; acc += 42) { const sd = (acc | 0) % 2 ? 1 : -1, o = sd * Math.max(1.6, Math.min(5, w.w / 2 - 2.2)), x = g.X[p] + dx / L * acc + dz / L * o, z = g.Z[p] + dz / L * acc - dx / L * o; if (x > X0 && x < X0 + m.ts && z < Z1 && z > Z1 - m.ts && free(x, z)) out.push([x, z, 7, Math.atan2(-dz, dx), 1]); } acc -= L; } }
+    if (!out.length) return; const n = new Float32Array(a.length + out.length * 5); n.set(a); out.forEach((o, i) => { n.set(o, a.length + i * 5); addSolid(t.hash, binSolid(o[0], o[1], o[3])); }); t.props = n;
   }
   update(ground, x, z, yaw, decks, force) {
     const L = this.last; if (!force && !ground.dirty && Math.hypot(x - L[0], z - L[1]) < 7 && Math.abs(Math.sin((yaw - L[2]) / 2)) < .09) return false; ground.dirty = false; this.last = [x, z, yaw];
-    const p = this.pools, q = this.q, fx = Math.sin(yaw), fz = Math.cos(yaw), all = [p.lamp, p.signal, p.rail, p.bike, p.bin, p.ubox, p.bush, p.wall, ...['plane', 'park'].flatMap(k => p.tree[k].flat())]; all.forEach(k => k.begin()); this.lamps.length = 0; 
+    const p = this.pools, q = this.q, fx = Math.sin(yaw), fz = Math.cos(yaw), all = [p.lamp, p.signal, p.rail, p.bike, ...p.bin, p.ubox, p.bush, p.wall, ...['plane', 'park'].flatMap(k => p.tree[k].flat())]; all.forEach(k => k.begin()); this.lamps.length = 0; 
     const R2 = q.treeFar ** 2, a0 = q.tree0 ** 2, a1 = q.tree1 ** 2;
-    for (const t of ground.tiles.values()) { if (!t.props || ground.dist(t.i, t.j, x, z) > q.treeFar) continue; const a = t.props; for (let i = 0; i < a.length; i += 5) {
+    for (const t of ground.tiles.values()) { const td = ground.dist(t.i, t.j, x, z); if (!t.props || td > q.treeFar) continue; if (!t.bins && t.raw && td < 140) this.addBins(ground, t); const a = t.props; for (let i = 0; i < a.length; i += 5) {
       const dx = a[i] - x, dz = a[i + 1] - z, d2 = dx * dx + dz * dz; if (d2 > R2) continue; const ty = a[i + 2], r = a[i + 3], s = a[i + 4], f = dx * fx + dz * fz, vis = d2 < 3600 || f > Math.sqrt(d2) * .52; 
       if (ty === 2) { if (d2 < 48400) this.lamps.push(a[i], 0, a[i + 1], r + Math.PI / 2); if (vis && d2 < 250000) p.lamp.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); continue; }
       if (!vis) continue;
@@ -56,7 +66,7 @@ export class Props {
       else if (ty === 4) { if (d2 < 32400) p.rail.add(a[i], 0, a[i + 1], r + Math.PI / 2, 1); }
       else if (ty === 5) { if (d2 < 62500) { p.wall.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); } }
       else if (ty === 6) { if (d2 < 12100) p.bike.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); }
-      else if (ty === 7) { if (d2 < 14400) p.bin.add(a[i], .13, a[i + 1], r, 1); }
+      else if (ty === 7) { if (d2 < 14400) p.bin[binStyle(a[i], a[i + 1])].add(a[i], .13, a[i + 1], r, 1); }
       else if (ty === 9) { if (d2 < 14400) p.ubox.add(a[i], .13, a[i + 1], r, 1.25); }
       else if (ty === 8) { if (d2 < 40000) p.bush.add(a[i], -.75 * s, a[i + 1], r, s * .19); } } }
     for (const l of decks.lamps) { const d2 = (l[0] - x) ** 2 + (l[2] - z) ** 2; if (d2 < 48400) this.lamps.push(l[0], l[1], l[2], l[3]); if (d2 < 250000) p.lamp.add(l[0], l[1], l[2], l[3], 1); }
