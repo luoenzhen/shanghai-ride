@@ -60,6 +60,10 @@ An order starts at a mapped restaurant and ends at a mapped house number (`newOr
 
 `tests/run.sh <runner>` rides blindly around five places and counts any time the rider or a pedestrian crosses a wall, or a pedestrian stands on a road. All three counts should be 0.
 
+## Named buildings
+
+Fifty-odd well-known buildings are put together one by one from their real outlines and from what photographs show: the whole Bund, the old department stores of Nanjing Road, Wukang Mansion, the Peace Hotel, Cathay Theatre, the Paramount and others. `src/heritage_list.js` describes each (storeys, materials, windows, columns, tops), `src/heritageworker.js` turns that into geometry, and `tools/heritage.py` (run after `bake_city.py`) supplies outlines and takes the plain blocks away.
+
 ## Statues
 
 Statues and sculptures stand where OpenStreetMap puts them (`src/statues.js`): Chen Yi on the Bund, Marx and Engels in Fuxing Park, Pushkin, Nie Er, Tian Han, Cai Yuanpei and others, guardian lions at temple gates and the old bank on the Bund, and life-size bronzes on pedestrian streets. The figures are our own, sculpted from CC0 MakeHuman bodies by `tools/statues.py`; they mark the places and do not copy the sculptors' work or claim a likeness. The logo is drawn by `tools/logo.py`.

@@ -29,7 +29,7 @@ self.onmessage = async e => {
       const v0 = vert(a[0], M, -a[1], nx_, 0, -ny_, 0, L, F[i], 0), v1 = vert(q[0], M, -q[1], nx_, 0, -ny_, L, L, F[i], 0), v2 = vert(q[0], top, -q[1], nx_, 0, -ny_, L, L, F[i], 0), v3 = vert(a[0], top, -a[1], nx_, 0, -ny_, 0, L, F[i], 0);
       c.i.push(v0, v1, v2, v0, v2, v3);
       if (parapet && L > 1.5 && !lite) { const w0 = vert(a[0] - nx_ * .3, H, -(a[1] - ny_ * .3), -nx_, 0, ny_, 0, L, 0, 2), w1 = vert(q[0] - nx_ * .3, H, -(q[1] - ny_ * .3), -nx_, 0, ny_, L, L, 0, 2), w2 = vert(q[0] - nx_ * .3, top, -(q[1] - ny_ * .3), -nx_, 0, ny_, L, L, 0, 2), w3 = vert(a[0] - nx_ * .3, top, -(a[1] - ny_ * .3), -nx_, 0, ny_, 0, L, 0, 2); c.i.push(w1, w0, w3, w1, w3, w2); const t0_ = vert(a[0], top, -a[1], 0, 1, 0, 0, L, 0, 2), t1_ = vert(q[0], top, -q[1], 0, 1, 0, L, L, 0, 2), t2_ = vert(q[0] - nx_ * .3, top, -(q[1] - ny_ * .3), 0, 1, 0, L, L, 0, 2), t3_ = vert(a[0] - nx_ * .3, top, -(a[1] - ny_ * .3), 0, 1, 0, 0, L, 0, 2); c.i.push(t0_, t1_, t2_, t0_, t2_, t3_); }
-      if (M < 3) { if (F[i] === 1 && L > 4 && st !== 7) shops.push((a[0] + q[0]) / 2, -(a[1] + q[1]) / 2, nx_, -ny_, L, sd + st * 256); }
+      if (M < 3) { if (F[i] === 1 && L > 4 && st !== 7 && cu !== 50) shops.push((a[0] + q[0]) / 2, -(a[1] + q[1]) / 2, nx_, -ny_, L, sd + st * 256); }
     }
     if (FULL.has(cu)) continue;
     const Q = (roof) => (p0, p1, p2, p3, nn, uv) => { const v = [p0, p1, p2, p3].map((q, i) => vert(q[0], q[2], -q[1], nn[0], nn[2], -nn[1], uv[i][0], uv[i][1], 0, roof)), cr = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]); cr > 0 ? c.i.push(v[0], v[1], v[2], v[0], v[2], v[3]) : c.i.push(v[0], v[2], v[1], v[0], v[3], v[2]); };

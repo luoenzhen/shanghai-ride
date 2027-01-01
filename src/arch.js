@@ -3,7 +3,7 @@ export const FH = [3.15, 2.95, 2.95, 3.9, 4.1, 4.3, 3.7, 5, 3.6, 3.75], SHOP = [
 const fr = x => x - Math.floor(x); export const S123 = new Float32Array(256 * 4); for (let i = 0; i < 256; i++) { const s = i / 255; S123.set([fr(Math.sin(s * 91.7 + 1) * 43758.5453), fr(Math.sin(s * 57.3 + 4) * 43758.5453), fr(Math.sin(s * 33.1 + 8) * 43758.5453), 0], i * 4); }
 const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 export { inPoly };
-export const FULL = new Set([11, 12, 13, 17, 19, 21, 23]); // landmarks.js builds these whole
+export const FULL = new Set([11, 12, 13, 17, 19, 21, 23, 50]); // landmarks.js builds these whole
 /** Local frame along the longest wall, extents, and a cover of the outline by overlapping rectangles (null when it is not right-angled). */
 export function frame(P) {
   const n = P.length; let li = 0, ll = 0, area = 0; for (let i = 0; i < n; i++) { const a = P[i], q = P[(i + 1) % n], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l > ll) { ll = l; li = i; } area += (a[0] * q[1] - q[0] * a[1]) / 2; }
