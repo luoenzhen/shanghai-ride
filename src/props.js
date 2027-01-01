@@ -19,6 +19,7 @@ const SWAY = /* glsl */`
 vec2 wL=(uWind.xy*mat2(instanceMatrix[0].xz,instanceMatrix[2].xz))/max(dot(instanceMatrix[1],instanceMatrix[1]),1e-4)*.077; float gS=uWind.z*uWind.z;
 vec3 ip=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz; float sw=uTime*1.3+ip.x*.13+ip.z*.17; float hh=max(position.y-2.5,0.)*.0045;
 transformed.xz+=vec2(sin(sw)+.4*sin(sw*2.7),cos(sw*.8))*hh*1.6*(1.+gS*2.6)+wL*hh*gS*(5.2+2.6*sin(uTime*2.1+ip.x*.3+ip.z*.2)+1.3*sin(uTime*5.3+ip.x)+.5*sin(uTime*9.+position.y*1.7)); transformed+=vec3(sin(uTime*3.1+position.x*2.7+ip.x),sin(uTime*2.6+position.z*2.3),cos(uTime*3.4+position.y*2.9))*LEAFAMP*(1.+gS*3.4);`;
+/** Full height and reach of the crown, metres. */ const TALL = { plane: [19, 11.5], camphor: [13.5, 8.8], ginkgo: [17, 5], zelkova: [15, 8.6], goldenrain: [10.5, 6.9], redwood: [17, 4.7], willow: [8.8, 6.2], bamboo: [8.6, 2.6], osmanthus: [6.5, 3.4], palm: [8.6, 2], maple: [5.5, 4.4], pine: [16, 4.6] };
 /** Grow this visit's trees in a worker; resolves to { species: [lod][variant] = parts } and { shrub: [variant] }. */
 export async function loadTrees(tex, V, many) {
   const wk = new Worker(BASE + 'treeworker.js?v=' + V), res = await new Promise((r, j) => { wk.onmessage = e => r(e.data); wk.onerror = j; wk.postMessage({ seed: Math.random(), variants: { any: many ? 4 : 3, plane: many ? 7 : 4 } }); }); wk.terminate();
@@ -65,7 +66,8 @@ export class Props {
   /** Decide once per tile what grows where. */
   plant(gr, t) {
     const a = t.props, n = a.length / 5, sp = t.sp = new Uint8Array(n); for (let i = 0; i < n; i++) { const ty = a[i * 5 + 2], x = a[i * 5], z = a[i * 5 + 1]; if (ty === 0) { const s = this.g.nearest(x, z, w => w.c >= 2 && w.c <= 9, 1); sp[i] = streetTree(s ? s.w.nm : 0, x, z); } else if (ty === 1) {
-      const gx = Math.floor(x / 26), gz = Math.floor(z / 26), h = hs(gx, gz) < .72 ? hs(gx, gz, 5) : hs(x, z), wet = [[9, 0], [-9, 0], [0, 9], [0, -9]].some(([u, v]) => gr.kindAt(x + u, z + v) === 255); sp[i] = wet && hs(x, z, 2) < .6 ? 6 : h < .24 ? 1 : h < .36 ? 2 : h < .47 ? 5 : h < .57 ? 8 : h < .65 ? 10 : h < .73 ? 3 : h < .80 ? 7 : h < .86 ? 9 : h < .93 ? 11 : 0; } }
+      const gx = Math.floor(x / 26), gz = Math.floor(z / 26), h = hs(gx, gz) < .72 ? hs(gx, gz, 5) : hs(x, z), wet = [[9, 0], [-9, 0], [0, 9], [0, -9]].some(([u, v]) => gr.kindAt(x + u, z + v) === 255); sp[i] = wet && hs(x, z, 2) < .6 ? 6 : h < .24 ? 1 : h < .36 ? 2 : h < .47 ? 5 : h < .57 ? 8 : h < .65 ? 10 : h < .73 ? 3 : h < .80 ? 7 : h < .86 ? 9 : h < .93 ? 11 : 0; }
+      if (ty < 2 && gr.beside) { const [H, R] = TALL[SP[sp[i]]], q = gr.beside(x, z, R * a[i * 5 + 4]); if (q && q[1] - 1.2 < H * a[i * 5 + 4]) a[i * 5 + 4] = Math.max(.32, Math.min(a[i * 5 + 4], Math.max((q[1] - 1.2) / H, q[0] / R))); } }
   }
   /** A tree of its own: turned, stretched and leaning a little differently from the next one. */
   grow(p, x, y, z, sc) { if (p.n >= p.cap) return; const h1 = hs(x, z, 1), h2 = hs(x, z, 2), h3 = hs(x, z, 3), h4 = hs(x, z, 4), r = h1 * 6.283, w = sc * (.84 + .34 * h2), h = sc * (.84 + .32 * h3), c = Math.cos(r), d = Math.sin(r), q = w * (.92 + .16 * h4), a = p.a, o = p.n++ * 16; a[o] = c * w; a[o + 1] = 0; a[o + 2] = -d * w; a[o + 3] = 0; a[o + 4] = (h2 - .5) * .07 * h; a[o + 5] = h; a[o + 6] = (h4 - .5) * .07 * h; a[o + 7] = 0; a[o + 8] = d * q; a[o + 9] = 0; a[o + 10] = c * q; a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1; }
@@ -79,14 +81,14 @@ export class Props {
       if (ty === 2) { if (d2 < 48400) this.lamps.push(a[i], 0, a[i + 1], r + Math.PI / 2); if (vis && d2 < 250000) p.lamp.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); continue; }
       if (!vis) continue;
       if (ty < 2) { if (this.clear && d2 < 40000 && this.clear(a[i], a[i + 1])) continue; const L_ = p.tree[SP[t.sp[i / 5]]][d2 < a0 ? 0 : d2 < a1 ? 1 : 2]; this.grow(L_[Math.floor(hs(a[i + 1], a[i]) * L_.length)], a[i], .05, a[i + 1], s * (ty ? .92 : .90)); if (ty && d2 < 3000) { const n = hs(a[i], a[i + 1], 8) * 4 | 0; for (let k = 0; k < n; k++) { const an = hs(a[i], k, 9) * 6.283, q = 1.1 + hs(k, a[i + 1], 9) * 2.6, X = a[i] + Math.cos(an) * q, Z = a[i + 1] + Math.sin(an) * q; if (ground.kindAt(X, Z) === 2) this.shrub(X, .05, Z, .7 + .5 * hs(X, Z)); } } }
-      else if (ty === 3) { if (d2 < 90000) { const k = p.signal.add(a[i], .13, a[i + 1], r, 1); if (k >= 0) this.sig.array[k] = s; } }
+      else if (ty === 3) { if (d2 < 90000) { const k = p.signal.add(a[i], .13, a[i + 1], r, Math.min(1, ((ground.above?.(a[i], a[i + 1]) ?? 99) - 1.6) / 6.9)); if (k >= 0) this.sig.array[k] = s; } }
       else if (ty === 4) { if (d2 < 32400) p.rail.add(a[i], 0, a[i + 1], r + Math.PI / 2, 1); }
       else if (ty === 5) { if (d2 < 62500) { p.wall.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); } }
       else if (ty === 6) { if (d2 < 12100) p.bike.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); }
       else if (ty === 7) { if (d2 < 14400) p.bin[binStyle(a[i], a[i + 1])].add(a[i], .13, a[i + 1], r, 1); }
       else if (ty === 9) { if (d2 < 14400) p.ubox.add(a[i], .13, a[i + 1], r, 1.25); }
       else if (ty === 8) { if (d2 < 40000) this.shrub(a[i], .08, a[i + 1], s * .95); } } }
-    for (const l of decks.lamps) { const d2 = (l[0] - x) ** 2 + (l[2] - z) ** 2; if (d2 < 48400) this.lamps.push(l[0], l[1], l[2], l[3]); if (d2 < 250000) p.lamp.add(l[0], l[1], l[2], l[3], 1); }
+    for (const l of decks.lamps) { const d2 = (l[0] - x) ** 2 + (l[2] - z) ** 2; if (d2 < 48400) this.lamps.push(l[0], l[1], l[2], l[3]); if (d2 < 250000) p.lamp.add(l[0], l[4], l[2], l[3], 1); }
     all.forEach(k => k.end()); this.sig.needsUpdate = true; return true;
   }
 }

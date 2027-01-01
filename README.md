@@ -64,6 +64,10 @@ An order starts at a mapped restaurant and ends at a mapped house number (`newOr
 
 Two fifths of the buildings here are old low houses. `family()` in `src/arch.js` tells them apart by outline: long rows become shikumen lanes (one builder's brick per lane, stone-framed black gates with carved, pointed or inscribed tops, coped gables, washing on poles, curved gables over shop fronts) and detached ones become garden villas (steep red tiles, chimneys, porches, some half-timbered). The carving itself is in `src/relief.js`.
 
+## Elevated expressways
+
+`src/highway.js` furnishes the decks from their outlines: camera gantries with an 80 km/h limit and a board that shows your speed, warning signs on the parapets, billboards on tall posts beside the road and on roofs it passes. Lamps stand on the outer parapets only; street lamps and trees below never reach through a deck.
+
 ## Traffic lights
 
 `tools/signals.py` (run after `bake_city.py` and `heritage.py`) turns the street graph and OpenStreetMap's signal nodes into one table, `site/data/signals.bin`: every approach to a signalled junction with its stop line and its place in the junction's cycle. Lamps, cars, bicycles and the self-steering ride all read that table, so what the lamp shows is what traffic does. Turning right on red after stopping is allowed, as in Shanghai; vehicles with sirens on may pass slowly.
