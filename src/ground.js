@@ -86,6 +86,8 @@ export class Ground {
     const pr = t.props = new Float32Array(np * 5); for (let i = 0; i < np; i++, o += 8) { const ty = d.getUint8(o + 4); pr[i * 5] = ox + d.getUint16(o, true) * S; pr[i * 5 + 1] = oz - d.getUint16(o + 2, true) * S; pr[i * 5 + 2] = ty; pr[i * 5 + 3] = d.getUint8(o + 5) / 255 * Math.PI * 2; pr[i * 5 + 4] = d.getUint8(o + 6) / 150; }
     // everything solid on this tile goes into a 4 m hash so the rider and pedestrians share one collision test
     const HS = t.hash = new Map(); for (let i = 0; i < pr.length; i += 5) { const [x, z, ty, r, s] = pr.subarray(i, i + 5), c = Math.cos(r), n = -Math.sin(r); const it = ty === 5 ? [x, z, c * 2, n * 2, .15] : ty === 4 ? [x, z, c, n, .05] : ty === 7 ? binSolid(x, z, r) : ty === 0 || ty === 1 ? [x, z, 0, 0, .23 * s] : ty === 2 ? [x, z, 0, 0, .13] : ty === 3 ? [x, z, 0, 0, .13] : ty === 6 ? [x, z, Math.sin(r + Math.PI / 2) * .55, Math.cos(r + Math.PI / 2) * .55, .12] : ty === 9 ? [x, z, 0, 0, .36] : null; if (it) addSolid(HS, it); }
+    // the flood wall along the water is solid, except where a bridge goes over it
+    for (let i = 0; i < rails.length; i += 4) { const [ax, az, bx, bz] = rails.slice(i, i + 4), L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 3), ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz, nz = -ux; for (let k = 0; k < n; k++) { const s0 = L * (k + .5) / n, x = ax + ux * s0 - nx * .17, z = az + uz * s0 - nz * .17; if (!this.over?.(x, z)) addSolid(HS, [x, z, ux * L / n / 2, uz * L / n / 2, .18]); } }
     t.raw = { V: V.slice(), I: I.slice(), K: K.slice() }; t.meshes.forEach(q => this.group.add(q)); t.state = 2; this.dirty = true;
   }
   /** Surface kind under a point: 255 water, or the ground kinds above. Rasterised once per tile. */
