@@ -1,6 +1,6 @@
 // Extrudes every building footprint into chunked meshes, plus collision walls and shop fronts.
 import { ShapeUtils, Vector2 } from 'three';
-import { frame, cover, roofOf, pitched, chinese, inset, FULL, inPoly } from './arch.js';
+import { frame, cover, roofOf, family, familySeed, pitched, chinese, inset, FULL, inPoly } from './arch.js';
 import { detail } from './relief.js';
 class Grow { constructor(A) { this.A = A; this.a = new A(6144); this.length = 0; } push(a, b, c, d, e, f) { const n = arguments.length, o = this.length; if (o + n > this.a.length) { const t = new this.A(Math.ceil(this.a.length * 1.6)); t.set(this.a); this.a = t; } const q = this.a; q[o] = a; q[o + 1] = b; q[o + 2] = c; if (n > 3) q[o + 3] = d; if (n > 4) { q[o + 4] = e; q[o + 5] = f; } this.length = o + n; } done() { const r = this.a.slice(0, this.length); this.a = null; return r; } }
 const CELL = 48, recs = [], cells = new Map(); let ready = null;
@@ -14,14 +14,14 @@ self.onmessage = async e => {
   const chunk = (x, y) => { const k = Math.min(nx - 1, Math.max(0, Math.floor((x - meta.x0) / CH))) + nx * Math.min(ny - 1, Math.max(0, Math.floor((y - meta.y0) / CH))); let c = ch.get(k); if (!c) ch.set(k, c = { p: new Grow(Float32Array), n: new Grow(Int8Array), w: new Grow(lite ? Int16Array : Float32Array), s: new Grow(Uint8Array), i: new Grow(Uint32Array), hm: 0 }); return c; };
   let o = 4;
   for (let k = 0; k < n; k++) {
-    const ax = d.getInt32(o, true) / 100 + meta.x0, ay = d.getInt32(o + 4, true) / 100 + meta.y0, H = d.getUint16(o + 8, true) / 20, M = d.getUint16(o + 10, true) / 20, st = d.getUint8(o + 12), nv = d.getUint8(o + 13), cu = d.getUint8(o + 14), sd = d.getUint8(o + 15); o += 16;
+    const ax = d.getInt32(o, true) / 100 + meta.x0, ay = d.getInt32(o + 4, true) / 100 + meta.y0, H = d.getUint16(o + 8, true) / 20, M = d.getUint16(o + 10, true) / 20, st = d.getUint8(o + 12), nv = d.getUint8(o + 13), cu = d.getUint8(o + 14); let sd = d.getUint8(o + 15); o += 16;
     const P = []; for (let i = 0; i < nv; i++) { P.push([ax + d.getInt16(o, true) / 50, ay + d.getInt16(o + 2, true) / 50]); o += 4; }
     const F = new Uint8Array(b, o, nv); o += nv + (4 - nv % 4) % 4;
-    if (cu) lm[cu] = { P, H, sd };
+    const f = frame(P), fam = family(st, H, M, f, cu); if (fam) sd = familySeed(fam, sd, ax, ay); if (cu) lm[cu] = { P, H, sd };
     const c = chunk(ax, ay); c.hm = Math.max(c.hm, H);
     const vert = (x, y, z, nx_, ny_, nz_, u, L, fl, roof) => { c.p.push(x, y, z); c.n.push(nx_ * 127, ny_ * 127, nz_ * 127, 0); c.w.push(u * WS, L * WS, M * WS, H * WS); c.s.push(st + (roof << 4), sd, fl, 0); return c.p.length / 3 - 1; };
-    const f = frame(P), R = nv < 41 && M < .1 && st !== 2 && st !== 3 && st !== 4 ? cover(f) : null, rf = roofOf(st, sd, H, M, f, R, nv), { ux, uy, s0, s1, t0, t1, area } = f, a0 = f.o, wd = Math.min(s1 - s0, t1 - t0);
-    recs.push({ P, H, M, st, sd, F, cu }); { const gk = Math.floor(ax / CELL) + '_' + Math.floor(-ay / CELL); let l = cells.get(gk); if (!l) cells.set(gk, l = []); l.push(recs.length - 1); }
+    const R = nv < 41 && M < .1 && st !== 2 && st !== 3 && st !== 4 ? cover(f) : null, rf = roofOf(st, sd, H, M, f, R, nv, fam), { ux, uy, s0, s1, t0, t1, area } = f, a0 = f.o, wd = Math.min(s1 - s0, t1 - t0);
+    recs.push({ P, H, M, st, sd, F, cu, t: fam }); { const gk = Math.floor(ax / CELL) + '_' + Math.floor(-ay / CELL); let l = cells.get(gk); if (!l) cells.set(gk, l = []); l.push(recs.length - 1); }
     let parapet = rf.k === 'flat' && st !== 7 && M < 1 && nv < 40 && area > 46 ? (st === 5 || st === 9 ? 1.15 : .9) : 0;  const top = H + parapet;
     for (let i = 0; i < nv; i++) {
       const a = P[i], q = P[(i + 1) % nv], L = Math.hypot(q[0] - a[0], q[1] - a[1]); if (L < .05) continue; const nx_ = (q[1] - a[1]) / L, ny_ = -(q[0] - a[0]) / L;
