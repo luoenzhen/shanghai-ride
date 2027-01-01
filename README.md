@@ -68,6 +68,10 @@ Two fifths of the buildings here are old low houses. `family()` in `src/arch.js`
 
 `src/highway.js` furnishes the decks from their outlines: camera gantries with an 80 km/h limit and a board that shows your speed, warning signs on the parapets, billboards on tall posts beside the road and on roofs it passes. Lamps stand on the outer parapets only; street lamps and trees below never reach through a deck.
 
+## Roads
+
+Centre lines, directions and lane counts are OpenStreetMap's. `tools/fit_roads.py` (called by `bake_city.py`) makes carriageways fit beside each other: missing lane counts come from the same street, lanes narrow to the mapped gap, halves of a divided road that would still overlap are moved apart by a metre or two, and ramps down to the river tunnels are taken off the street. Full order: `bake_city.py`, `bake_poi.py`, `heritage.py`, `signals.py`. Drivers keep junctions open when there is no room beyond, and go round whoever stands in their lane.
+
 ## Traffic lights
 
 `tools/signals.py` (run after `bake_city.py` and `heritage.py`) turns the street graph and OpenStreetMap's signal nodes into one table, `site/data/signals.bin`: every approach to a signalled junction with its stop line and its place in the junction's cycle. Lamps, cars, bicycles and the self-steering ride all read that table, so what the lamp shows is what traffic does. Turning right on red after stopping is allowed, as in Shanghai; vehicles with sirens on may pass slowly.

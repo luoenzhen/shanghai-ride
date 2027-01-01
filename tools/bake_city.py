@@ -33,6 +33,7 @@ for e in load("highways"):
     for n, p in zip(w.n, w.p): pos[n] = p
     if len(w.n) == len(w.p) > 1: ways.append(w)
 print("ways", len(ways))
+from fit_roads import fit; fit(ways, pos, num)
 
 # ---------- areas ----------
 water, parks, grass, pitch, noFill, plaza = [], [], [], [], [], []
