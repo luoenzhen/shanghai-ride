@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Pool, partsOf } from './props.js';
 import { lit } from './shading.js';
 import { clamp, damp, lerp, wrap } from './util.js';
-import { phase } from './city.js';
+import { light, toLine } from './city.js';
 import { depth, over, blocker, along, playerBodies } from './collide.js';
 const STEP = 1.5, STEPS = 32;
 // half length, half width, wheelbase; then for drawing: body shape, texture sheet, wheel style, wheel radius, half track, front and rear axle
@@ -52,7 +52,7 @@ export class Traffic {
   spawn(px, pz, min) {
     const g = this.g; for (let tr = 0; tr < (this.boot ? 7 : 12); tr++) {
       const a = this.r() * 6.283, d = min + this.r() * (this.boot ? 60 : 215), s = g.nearest(px + Math.cos(a) * d, pz + Math.sin(a) * d, w => w.c <= 8, 1, this.r() < .2 ? 9 : 0); if (!s || s.d > 40 || s.w.w < 5.5) continue; if (s.w.c === 8 && this.r() < .55) continue;
-      const K = this.kind(), t = KIND[K]; if (!this.ok(s.w, t)) continue; const dir = s.w.one || this.r() < .5 ? 1 : -1, c = { type: K, ...t, w: s.w, a: s.w.n[dir > 0 ? s.k : s.k + 1], b: s.w.n[dir > 0 ? s.k + 1 : s.k], lane: this.r(), path: [], s: 0, sh: 0, shT: 0, v: 5, x: 0, z: 0, y: s.h, yaw: 0, wait: 0, free: 0, col: this.paint(K), sam: new Float32Array(STEPS * 4), n: 0, id: ++this.uid, siren: t.siren && this.r() < .7 }; c.cruise = Math.min(t.max || 99, ({ 0: 17, 1: 11, 2: 13.5, 4: 12 }[s.w.c] || 8.5) * (.8 + this.r() * .35) * (c.siren ? 1.25 : 1));
+      const K = this.kind(), t = KIND[K]; if (!this.ok(s.w, t)) continue; const dir = s.w.one || this.r() < .5 ? 1 : -1, c = { type: K, ...t, w: s.w, a: s.w.n[dir > 0 ? s.k : s.k + 1], b: s.w.n[dir > 0 ? s.k + 1 : s.k], lane: this.r(), path: [], s: 0, sh: 0, shT: 0, v: 5, x: 0, z: 0, y: s.h, yaw: 0, wait: 0, red: 0, col: this.paint(K), sam: new Float32Array(STEPS * 4), n: 0, id: ++this.uid, siren: t.siren && this.r() < .7 }; c.cruise = Math.min(t.max || 99, ({ 0: 17, 1: 11, 2: 13.5, 4: 12 }[s.w.c] || 8.5) * (.8 + this.r() * .35) * (c.siren ? 1.25 : 1));
       if (g.broken(s.w.id, s.k) || this.offs(c, s.w, c.a, c.b) === null) continue; const dx = g.X[c.b] - g.X[c.a], dz = g.Z[c.b] - g.Z[c.a], L = Math.hypot(dx, dz) || 1, o = this.off(c, s.w); c.x = s.x - dz / L * o; c.z = s.z + dx / L * o; c.yaw = Math.atan2(dx, dz); if (Math.hypot(c.x - px, c.z - pz) < min * .8 || (this.seen && this.boot && this.seen(c.x, c.z))) continue;
       const S = dx / L, C = dz / L; if (this.all.some(o => over(c, c.x, c.z, S, C, o, 1.6) > 0)) continue; c.path.push({ x: c.x, z: c.z, h: s.h, w: s.w }); while (c.path.length < 6 && !c.end) this.extend(c); if (c.end) continue; this.cars.push(c); this.all.push(c); return c;
     }
@@ -71,10 +71,10 @@ export class Traffic {
   }
   /** The next corner of the line a driver follows: where this lane meets the lane of the street after. */
   extend(c) {
-    const g = this.g, n = this.pick(c, c.a, c.b, c.w), dx = g.X[c.b] - g.X[c.a], dz = g.Z[c.b] - g.Z[c.a], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, o = this.off(c, c.w), x = g.X[c.b], z = g.Z[c.b], sig = g.signal(c.b) && g.adj[c.b].length > 1, many = g.adj[c.b].length > 2; if (!n) { c.path.push({ x: x - uz * o, z: z + ux * o, h: g.H[c.b], w: c.w }); c.end = 1; return; }
+    const g = this.g, n = this.pick(c, c.a, c.b, c.w), dx = g.X[c.b] - g.X[c.a], dz = g.Z[c.b] - g.Z[c.a], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, o = this.off(c, c.w), x = g.X[c.b], z = g.Z[c.b], stop = g.stop(c.a, c.b), many = g.adj[c.b].length > 2; if (!n) { c.path.push({ x: x - uz * o, z: z + ux * o, h: g.H[c.b], w: c.w, stop }); c.end = 1; return; }
     const ex = g.X[n[1]] - x, ez = g.Z[n[1]] - z, E = Math.hypot(ex, ez) || 1, vx = ex / E, vz = ez / E, p = this.off(c, n[0], c.b, n[1]), D = ux * vz - uz * vx, bend = Math.abs(Math.atan2(D, ux * vx + uz * vz)); let X, Z;
     if (Math.abs(D) < .3) { const k = (o + p) / 2, nx = -(uz + vz), nz = ux + vx, q = Math.hypot(nx, nz) || 1; X = x + nx / q * k; Z = z + nz / q * k; } else { const ax = x - uz * o, az = z + ux * o, bx = x - vz * p, bz = z + vx * p, t = clamp(((bx - ax) * vz - (bz - az) * vx) / D, -14, 14); X = ax + ux * t; Z = az + uz * t; }
-    c.path.push({ x: X, z: Z, h: g.H[c.b], w: c.w, sig, many, bend }); c.a = c.b; c.b = n[1]; c.w = n[0];
+    c.path.push({ x: X, z: Z, h: g.H[c.b], w: c.w, stop, many, bend }); c.a = c.b; c.b = n[1]; c.w = n[0];
   }
   /** Where the car will be every STEP metres ahead: x, z and heading, along its lane plus any swerve. */
   look(c, want) {
@@ -114,14 +114,18 @@ export class Traffic {
       if (c.wh === 3 && c.hl > 5) { // pull up at the stops along the kerb
         if (c.dwell > 0) { c.dwell -= dt; lim = 0; } else for (const e of this.stops || []) { if (c.done === e.o.i) continue; const dx = e.x - c.x, dz = e.z - c.z, f = dx * fx + dz * fz, s = -dx * fz + dz * fx; if (f > -2 && f < 30 && s > 0 && s < 9.5) { const gap = f - 1; if (gap < .8 && c.v < 1.6) { c.dwell = 7 + this.r() * 6; c.done = e.o.i; } else lim = Math.min(lim, Math.max(.9, gap * .42)); break; } } }
       // pull out round something slow or standing, and back in once past it
-      if (slow && !c.shT && c.wait < 30) { const o = sd * 4, bx = slow.x - S[o], bz = slow.z - S[o + 1], l = bx * S[o + 3] - bz * S[o + 2], q = Math.abs(Math.sin(slow.yaw) * S[o + 2] + Math.cos(slow.yaw) * S[o + 3]), need = l + slow.hw * q + slow.hl * Math.sqrt(1 - q * q) * (q < .99 ? 1 : 0) + c.hw + .5; if (need > .1 && !(slow.sam && slow.wait < 5 && !slow.dwell) && this.clear(c, need, sd * STEP + slow.hl, slow)) { c.shT = need; c.round = slow; } }
+      if (slow && !c.shT && c.wait < 30) { const o = sd * 4, bx = slow.x - S[o], bz = slow.z - S[o + 1], l = bx * S[o + 3] - bz * S[o + 2], q = Math.abs(Math.sin(slow.yaw) * S[o + 2] + Math.cos(slow.yaw) * S[o + 3]), need = l + slow.hw * q + slow.hl * Math.sqrt(1 - q * q) * (q < .99 ? 1 : 0) + c.hw + .5; if (need > .1 && !slow.red && !(slow.sam && slow.wait < 5 && !slow.dwell) && this.clear(c, need, sd * STEP + slow.hl, slow)) { c.shT = need; c.round = slow; } }
       if (c.shT) { const b = c.round, f = (b.x - c.x) * fx + (b.z - c.z) * fz, dd = Math.hypot(b.x - c.x, b.z - c.z); if (dd > 60 || f < -c.hl - b.hl - .8 || (b.v > c.cruise - 1)) { const lx = fz, lz = -fx; if (!all.some(o => { if (o === c) return false; const ax = o.x - c.x, az = o.z - c.z, f = ax * fx + az * fz, l = ax * lx + az * lz; return Math.abs(o.y - c.y) < 2 && Math.abs(f) < c.hl + o.hl + 1 && l < 0 && l > -c.shT - c.hw - o.hw - .2; })) c.shT = 0; } }
       c.sh += clamp(c.shT - c.sh, -.24 * c.v * dt, .30 * c.v * dt);
       c.blink = c.shT ? 1 : B.bend > .5 && L - c.s < 26 ? Math.sign((P[2].x - B.x) * uz - (P[2].z - B.z) * ux) : 0; c.nod = damp(c.nod || 0, clamp((lim < c.v ? Math.min(4, (c.v - lim) * 3) : 0) * .006 * Math.min(1, c.v), 0, .022), 5, dt);
-      // lights: hold at the line, once past it keep going until the junction is behind
-      c.free = Math.max(0, c.free - c.v * dt); if (!c.free) for (let k = 1, q = L - c.s; k < P.length && q < 42; k++) { if (P[k].sig) { const st = phase(c.yaw, time), sp = q - 9.5 - c.hl; if (sp < -2.5) { c.free = 34; break; } if (st > 0 && !c.siren && !(st === 1 && sp < c.v * .7)) { lim = Math.min(lim, Math.max(0, sp * .6)); c.red = 1; } else c.red = 0; break; } if (P[k + 1]) q += Math.hypot(P[k + 1].x - P[k].x, P[k + 1].z - P[k].z); }
+      // lights: hold at the line on red; on amber only if it can be done gently. Turning right on red is allowed here after stopping, from the outer lane, when nobody is coming
+      const e = light(c, P, L - c.s, time, 62); c.red = 0; if (e && e.st && c.go !== e.e) {
+        const need = c.v * c.v / 2 / Math.max(.1, e.d); if (c.siren) { if (e.d < 20) lim = Math.min(lim, 5); } else if (e.st === 1 ? need < 3.6 : e.d > 0 || c.v < 2) {
+          lim = Math.min(lim, toLine(e.d)); if (e.d < 30) c.red = 1; c.held = c.v < .3 && e.d < 2.5 ? (c.held || 0) + dt : 0;
+          if (c.held > 1.6 && e.right && e.st === 2 && (c.lane > .6 || P[1].w.w < 8) && !all.some(b => b !== c && b.v > 1 && Math.hypot(b.x - c.x - fx * 9, b.z - c.z - fz * 9) < 17 && Math.abs(Math.sin(b.yaw) * fx + Math.cos(b.yaw) * fz) < .75)) { c.go = e.e; c.held = 0; } } }
+      if (!c.red && c.why?.red && lim < 1) c.red = 1;
       if (B.many && L - c.s < 14) lim = Math.min(lim, 7); if (c.end && P.length <= 2 && L - c.s < 12) { lim = Math.min(lim, Math.max(0, L - c.s - 1)); if (L - c.s < 1.5) c.lost = 1; }
-      const a = lim < c.v ? -Math.min(8, (c.v - lim) * 3) : Math.min(c.slow ? 1.2 : 2.0, (lim - c.v) * .9); c.v = Math.max(0, c.v + a * dt); if (c.v < .05 && lim < .05) c.v = 0; c.brk = a < -.7 || c.v < .3; c.wait = c.v < .25 && !c.dwell && !(c.red && lim < .3 && !slow) ? c.wait + dt : c.v > .8 ? 0 : c.wait;
+      const a = lim < c.v ? -Math.min(8, (c.v - lim) * 3) : Math.min(c.slow ? 1.2 : 2.0, (lim - c.v) * .9); c.v = Math.max(0, c.v + a * dt); if (c.v < .05 && lim < .05) c.v = 0; c.brk = a < -.7 || c.v < .3; c.wait = c.v < .25 && !c.dwell && !c.red ? c.wait + dt : c.v > .8 ? 0 : c.wait;
       // nose to nose with somebody: back up a little and try again
       if (c.wait > 5 + (c.id % 7) && c.why && !c.rev && c.why.v < .3 && (this.t - (c.revT || -99)) > 14 && Math.cos(c.why.yaw - c.yaw) < .6) { c.rev = 3.2; c.revT = this.t; } if (c.rev) { c.rev = Math.max(0, c.rev - dt); const v = 1.3 * Math.min(1, c.rev), nx = c.x - fx * v * dt, nz = c.z - fz * v * dt; if (!blocker(c, nx, nz, c.yaw, all, .25)) { c.x = nx; c.z = nz; c.s = Math.max(0, c.s - v * dt); } else c.rev = 0; c.v = 0; c.st = 0; if (!c.rev) c.shT = 0; }
       // steer the front wheels towards a point ahead on the line; the rear axle follows

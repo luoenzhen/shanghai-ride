@@ -60,6 +60,10 @@ An order starts at a mapped restaurant and ends at a mapped house number (`newOr
 
 `tests/run.sh <runner>` rides blindly around five places and counts any time the rider or a pedestrian crosses a wall, or a pedestrian stands on a road. All three counts should be 0.
 
+## Traffic lights
+
+`tools/signals.py` (run after `bake_city.py` and `heritage.py`) turns the street graph and OpenStreetMap's signal nodes into one table, `site/data/signals.bin`: every approach to a signalled junction with its stop line and its place in the junction's cycle. Lamps, cars, bicycles and the self-steering ride all read that table, so what the lamp shows is what traffic does. Turning right on red after stopping is allowed, as in Shanghai; vehicles with sirens on may pass slowly.
+
 ## Named buildings
 
 Fifty-odd well-known buildings are put together one by one from their real outlines and from what photographs show: the whole Bund, the old department stores of Nanjing Road, Wukang Mansion, the Peace Hotel, Cathay Theatre, the Paramount and others. `src/heritage_list.js` describes each (storeys, materials, windows, columns, tops), `src/heritageworker.js` turns that into geometry, and `tools/heritage.py` (run after `bake_city.py`) supplies outlines and takes the plain blocks away.

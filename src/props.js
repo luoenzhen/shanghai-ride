@@ -51,6 +51,8 @@ export class Props {
     for (const k of SP) this.pools.tree[k] = trees.trees[k].map((L, lod) => L.map(p => { const P_ = new Pool(scene, p, [24, 90, 600][lod], true); P_.ms.forEach(m => m.userData.lod = lod); return P_; }));
     this.pools.bush = Object.fromEntries(SH.map(k => [k, trees.shrubs[k].map(p => { const P_ = new Pool(scene, p, 420, true); P_.ms.forEach(m => { m.userData.near = 1; }); return P_; })]));
     Object.assign(this.pools, { lamp: mk('lamp', 700, true), signal: mk('signal', 160, true), rail: mk('rail', 900, true), bike: mk('sharebike', 260, true), bin: ['bin_a', 'bin_b', 'bin_c'].map(n => new Pool(scene, partsOf(street, n), 40, true)), ubox: mk('ubox', 40, true), wall: mk('fence', 900, true) });
+    // the mast reaches from the right-hand kerb over the road; every pole carries its own place in the cycle
+    this.sig = new T.InstancedBufferAttribute(new Float32Array(160), 1); for (const m of this.pools.signal.ms) { const g = m.geometry, I = g.index.array; g.scale(1, 1, -1); for (let i = 0; i < I.length; i += 3) { const t = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = t; } if (m.material.name.startsWith('sig')) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const hi = p.getY(i) > 4.6, y0 = hi ? 6.2 : 3, z0 = hi ? -4.6 : 0, s = hi ? 1.5 : 1.25; p.setXYZ(i, p.getX(i) < -.2 ? p.getX(i) - .03 : p.getX(i), y0 + (p.getY(i) - y0) * s, z0 + (p.getZ(i) - z0) * s); } } g.setAttribute('sigOff', this.sig); }
     for (const n of ['rail', 'bike', 'ubox', 'wall']) this.pools[n].ms.forEach(m => m.userData.near = 1); this.pools.bin.forEach(b => b.ms.forEach(m => m.userData.near = 1)); this.pools.lamp.ms.forEach(m => { if (m.material.name === 'lampglass') { m.layers.enable(0); m.castShadow = false; } }); this.pools.signal.ms.forEach(m => m.layers.enable(0)); this.lamps = []; this.last = [1e9, 0, 0]; this.q = q;
   }
   /** Sorting bins beside every fourth street lamp and along pedestrian streets, wherever there is clear pavement. */
@@ -77,7 +79,7 @@ export class Props {
       if (ty === 2) { if (d2 < 48400) this.lamps.push(a[i], 0, a[i + 1], r + Math.PI / 2); if (vis && d2 < 250000) p.lamp.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); continue; }
       if (!vis) continue;
       if (ty < 2) { if (this.clear && d2 < 40000 && this.clear(a[i], a[i + 1])) continue; const L_ = p.tree[SP[t.sp[i / 5]]][d2 < a0 ? 0 : d2 < a1 ? 1 : 2]; this.grow(L_[Math.floor(hs(a[i + 1], a[i]) * L_.length)], a[i], .05, a[i + 1], s * (ty ? .92 : .90)); if (ty && d2 < 3000) { const n = hs(a[i], a[i + 1], 8) * 4 | 0; for (let k = 0; k < n; k++) { const an = hs(a[i], k, 9) * 6.283, q = 1.1 + hs(k, a[i + 1], 9) * 2.6, X = a[i] + Math.cos(an) * q, Z = a[i + 1] + Math.sin(an) * q; if (ground.kindAt(X, Z) === 2) this.shrub(X, .05, Z, .7 + .5 * hs(X, Z)); } } }
-      else if (ty === 3) { if (d2 < 90000) p.signal.add(a[i], .13, a[i + 1], r, 1); }
+      else if (ty === 3) { if (d2 < 90000) { const k = p.signal.add(a[i], .13, a[i + 1], r, 1); if (k >= 0) this.sig.array[k] = s; } }
       else if (ty === 4) { if (d2 < 32400) p.rail.add(a[i], 0, a[i + 1], r + Math.PI / 2, 1); }
       else if (ty === 5) { if (d2 < 62500) { p.wall.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); } }
       else if (ty === 6) { if (d2 < 12100) p.bike.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); }
@@ -85,7 +87,7 @@ export class Props {
       else if (ty === 9) { if (d2 < 14400) p.ubox.add(a[i], .13, a[i + 1], r, 1.25); }
       else if (ty === 8) { if (d2 < 40000) this.shrub(a[i], .08, a[i + 1], s * .95); } } }
     for (const l of decks.lamps) { const d2 = (l[0] - x) ** 2 + (l[2] - z) ** 2; if (d2 < 48400) this.lamps.push(l[0], l[1], l[2], l[3]); if (d2 < 250000) p.lamp.add(l[0], l[1], l[2], l[3], 1); }
-    all.forEach(k => k.end()); return true;
+    all.forEach(k => k.end()); this.sig.needsUpdate = true; return true;
   }
 }
 /** Top-down light map: every lamp, shop front and headlight near the player is splatted into one texture. */

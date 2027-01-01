@@ -472,7 +472,7 @@ print("wall panels", wallT)
 for z,k in zip(zebra,keep):
     if not k or z[4] > 6: continue
     x,y,an,ww = z[:4]; o = ww/2+1.; X,Y = x-math.sin(an)*o, y+math.cos(an)*o
-    if freeSpot(X,Y,.5) and once(X,Y,8): props.append((X,Y,3,an,1))
+    if freeSpot(X,Y,.5) and once(X,Y,8): props.append((X,Y,3,an,1))   # replaced by signals.py
 footU = unary_union([g for g,_ in paved]); prepare(footU)
 for g in parks+grass:
     r = random.Random(int(g.area)); x0,y0,x1,y1 = g.bounds; prepare(g); n = min(4000,int(g.area/(62 if g.area > 3000 else 45)))

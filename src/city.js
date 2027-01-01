@@ -1,12 +1,12 @@
 // Street graph: names, routing, snapping, traffic lights.
 import { buf, json } from './util.js';
 export async function loadGraph(meta) {
-  const [b, names] = await Promise.all([buf('data/graph.bin', true), json('data/names.json')]), d = new DataView(b), nn = d.getUint32(0, true), nw = d.getUint32(4, true), ns = d.getUint32(8, true); let o = 12;
+  const [b, names, lights] = await Promise.all([buf('data/graph.bin', true), json('data/names.json'), buf('data/signals.bin', true)]), d = new DataView(b), nn = d.getUint32(0, true), nw = d.getUint32(4, true), ns = d.getUint32(8, true); let o = 12;
   const X = new Float32Array(nn), Z = new Float32Array(nn), H = new Float32Array(nn); for (let i = 0; i < nn; i++, o += 10) { X[i] = d.getInt32(o, true) / 100 + meta.x0; Z[i] = -(d.getInt32(o + 4, true) / 100 + meta.y0); H[i] = d.getUint16(o + 8, true) / 100; }
   const ways = [], adj = Array.from({ length: nn }, () => []); for (let i = 0; i < nw; i++) { const w = { nm: d.getUint16(o, true), c: d.getUint8(o + 2), one: d.getUint8(o + 3), w: d.getUint8(o + 5) / 8, n: [], id: i }; const c = d.getUint8(o + 4); o += 6; for (let k = 0; k < c; k++, o += 4) w.n.push(d.getUint32(o, true)); ways.push(w); w.n.forEach((n, k) => adj[n].push([i, k])); }
   const sig = []; for (let i = 0; i < ns; i++, o += 8) sig.push(d.getInt32(o, true) / 100 + meta.x0, -(d.getInt32(o + 4, true) / 100 + meta.y0));
   const CS = 60, grid = new Map(); ways.forEach((w, i) => { for (let k = 0; k < w.n.length - 1; k++) { const a = w.n[k], q = w.n[k + 1]; for (let x = Math.floor((Math.min(X[a], X[q]) - 12) / CS); x <= Math.floor((Math.max(X[a], X[q]) + 12) / CS); x++) for (let z = Math.floor((Math.min(Z[a], Z[q]) - 12) / CS); z <= Math.floor((Math.max(Z[a], Z[q]) + 12) / CS); z++) { const c = x + '_' + z; let l = grid.get(c); if (!l) grid.set(c, l = []); l.push(i, k); } } });
-  const sgrid = new Set(); for (let i = 0; i < sig.length; i += 2) for (let a = -1; a <= 1; a++) for (let e = -1; e <= 1; e++) sgrid.add(Math.round(sig[i] / 25 + a) + '_' + Math.round(sig[i + 1] / 25 + e));
+  const stops = new Map(); { const q = new DataView(lights), n = q.getUint32(0, true); for (let i = 0, k = 4; i < n; i++, k += 20) { const h = q.getInt16(k + 16, true) / 1e4, s = Math.cos(h), c = -Math.sin(h); stops.set(edge(q.getUint32(k, true), q.getUint32(k + 4, true)), { x: q.getInt32(k + 8, true) / 100 + meta.x0, z: -(q.getInt32(k + 12, true) / 100 + meta.y0), s, c, off: q.getUint8(k + 18) / 4, w: q.getUint8(k + 19) / 8 }); } }
   const broken = new Map(), rooms = new Map(); const G = { X, Z, H, ways, adj, names, sig,
     /** Can this stretch really be ridden? Where a lane meets the side of a bridge ramp the map joins them, but there is a wall. */
     broken(wi, k) { const key = wi * 1024 + k; let v = broken.get(key); if (v !== undefined) return v; v = false; const w = ways[wi], a = w.n[k], b = w.n[k + 1], L = Math.hypot(X[b] - X[a], Z[b] - Z[a]), n = Math.max(2, Math.ceil(L / 3)); if (G.deck && (H[a] > .3 || H[b] > .3 || G.deck(X[a], Z[a]).length || G.deck(X[b], Z[b]).length)) for (let i = 0; i <= n && !v; i++) { const t = i / n, h = H[a] + (H[b] - H[a]) * t, q = G.deck(X[a] + (X[b] - X[a]) * t, Z[a] + (Z[b] - Z[a]) * t); if (q.some(y => Math.abs(y - h) < .55)) continue; if (h < .45 && !q.some(y => y > .42 && y < 2.3)) continue; v = true; } broken.set(key, v); return v; }, /** Which kerb has cars parked along it: 1 right of the way's direction, -1 left, 0 neither. */
@@ -16,7 +16,7 @@ export async function loadGraph(meta) {
     lane(w, a, b, opts, hw, ht) { let k = w.n.indexOf(a), f = 1; if (k < 0 || w.n[k + 1] !== b) { k = w.n.indexOf(b); f = -1; if (k < 0) return opts[0]; } for (const o of opts) if (G.room(w.id, k, o * f, hw, ht)) return o; return null; },
     /** Which kerb has cars parked along it: 1 right of the way's direction, -1 left, 0 neither. */
     parked(w) { if (w.pk !== undefined) return w.pk; const h = Math.sin(w.id * 12.9898) * 43758.5453, r = h - Math.floor(h), r2 = (r * 97) % 1; let L = 0; for (let k = 0; k < w.n.length - 1; k++) L += Math.hypot(X[w.n[k + 1]] - X[w.n[k]], Z[w.n[k + 1]] - Z[w.n[k]]); return w.pk = w.c >= 6 && w.c <= 8 && L > 34 && w.w >= (w.one ? 7 : 7.4) && w.w < 13 && H[w.n[0]] < .2 && r < (w.c === 6 ? .22 : .42) ? (w.one || r2 < .6 ? 1 : -1) : 0; },
-    cell: (x, z) => grid.get(Math.floor(x / CS) + '_' + Math.floor(z / CS)), signal: n => sgrid.has(Math.round(X[n] / 25) + '_' + Math.round(Z[n] / 25)),
+    cell: (x, z) => grid.get(Math.floor(x / CS) + '_' + Math.floor(z / CS)), stop: (a, b) => stops.get(edge(a, b)), stops,
     nearest(x, z, ok = () => true, R = 3, y = 0) { let best = null, bd = 1e9; const cx = Math.floor(x / CS), cz = Math.floor(z / CS); for (let r = 0; r <= R; r++) { for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) { if (Math.max(Math.abs(i - cx), Math.abs(j - cz)) !== r) continue; const l = grid.get(i + '_' + j); if (l) for (let k = 0; k < l.length; k += 2) { const w = ways[l[k]]; if (!ok(w)) continue; const a = w.n[l[k + 1]], q = w.n[l[k + 1] + 1], dx = X[q] - X[a], dz = Z[q] - Z[a], t = Math.max(0, Math.min(1, ((x - X[a]) * dx + (z - Z[a]) * dz) / (dx * dx + dz * dz || 1))), h = H[a] + (H[q] - H[a]) * t, D = Math.hypot(x - X[a] - dx * t, z - Z[a] - dz * t) + Math.abs(h - y) * 2; if (D < bd) { bd = D; best = { w, k: l[k + 1], t, d: D, x: X[a] + dx * t, z: Z[a] + dz * t, h, yaw: Math.atan2(dx, dz) }; } } } if (best && bd < r * CS) break; } return best; },
     route(pts) { // A* over rideable ways through a list of [x,z]
       const ok = w => w.c >= 2 && w.c <= 13 && w.c !== 12 || w.c === 12; const cost = w => [9, 9, 1.05, 1.1, 1, 1.1, .95, 1, .95, 1, 1.25, 1.0, 1.5, .95, 6][w.c]; const ids = pts.map(([x, z]) => { const s = G.nearest(x, z, w => w.c >= 2 && w.c <= 11, 6); return s.w.n[s.k + (s.t > .5 ? 1 : 0)]; }); const out = [];
@@ -26,5 +26,16 @@ export async function loadGraph(meta) {
       return out.map(n => [X[n], H[n], Z[n]]); } };
   return G;
 }
-/** Shared light cycle: 0 green, 1 amber, 2 red for traffic heading along yaw. */
-export const phase = (yaw, t) => { const ns = Math.abs(Math.cos(yaw)) > .707, c = (t + (ns ? 0 : 22)) % 44; return c < 18 ? 0 : c < 21 ? 1 : 2; };
+/** Traffic lights. Every approach to a signalled junction has a stop line and a place in its junction's cycle; lamps and everyone who drives read the same one.
+ *  0 green, 1 amber, 2 red. Crossing streets are half a cycle apart, with three seconds of red for all in between. */
+export const CYCLE = 54, GREEN = 21, AMBER = 24, edge = (a, b) => a * 131072 + b;
+export const phase = (off, t) => { const c = (t + off) % CYCLE; return c < GREEN ? 0 : c < AMBER ? 1 : 2; };
+/** The next stop line on a driver's way: how far the nose is from it, its light, and whether the way goes right after it. */
+export function light(c, P, left, time, reach) {
+  for (let k = 1, q = 0; k < P.length && q < reach; k++) {
+    const e = P[k].stop, o = k === 1 ? c : P[k - 1]; if (e) { const d = q + (e.x - o.x) * e.s + (e.z - o.z) * e.c - c.hl; if (d > -.8) { if (d > reach) return null; let n = k, r = 0; while (n + 1 < P.length) { r += Math.hypot(P[n + 1].x - P[n].x, P[n + 1].z - P[n].z); n++; if (r > 24) break; } const a = r > 12 ? Math.atan2((P[n].x - P[n - 1].x) * e.c - (P[n].z - P[n - 1].z) * e.s, (P[n].x - P[n - 1].x) * e.s + (P[n].z - P[n - 1].z) * e.c) : 0; return { e, d, st: phase(e.off, time), right: a < -.6 && a > -2.4 }; } }
+    q += k === 1 ? left : Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z);
+  } return null;
+}
+/** How fast one may still go `d` metres before a line to stop at it. */
+export const toLine = d => Math.min(Math.sqrt(5.2 * Math.max(0, d - .5)), Math.max(0, d - .35) * 1.1);
