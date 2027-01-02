@@ -72,6 +72,8 @@ Two fifths of the buildings here are old low houses. `family()` in `src/arch.js`
 
 `tools/footbridges.py` (once, straight after `bake_city.py`) gives every mapped footbridge over a street one level deck 5.1 m up, flights of stairs or ramps down to the pavement, and slim piers off the carriageway. `buildDecks` in `src/ground.js` draws steps and steel railings and leaves parapets open wherever another deck or a stair joins. Fences, trees, bikes, signs and people keep off ramps and stairs (`ground.deckAt`).
 
+`tools/decks.py` (after `footbridges.py`) says how each bridge and expressway looks: footbridge colours looked up one by one in street view (`SEEN`, eight so far; the others get a colour from the same family), the orange rail and flower boxes of 延安高架, the sound barriers of 南北高架, and the junction corners where kerbs are painted yellow. Only facts such as colour and type of railing are taken from the photographs; no imagery is copied. `python3 signs.py boards` redoes the direction boards alone.
+
 ## The Bund
 
 `tools/bund.py` (once per bake) lays out everything between the kerb of Zhongshan Road and the river wall along the real river line: granite walk, flower wall with openings, two planted belts, lamps, benches, kiosks, places to stand at the rail, the ferry pontoons mapped by OpenStreetMap and the fairway for boats. `src/bund.js` builds it, fills it with people and runs the ferries, cruise boats and barges. In reality the walk stands a few metres above the road on top of the flood wall; here it is level so that one can ride onto it.
@@ -86,7 +88,7 @@ The rider's earphones play four original pieces written for this game. `tools/mu
 
 ## Roads
 
-Centre lines, directions and lane counts are OpenStreetMap's. `tools/fit_roads.py` (called by `bake_city.py`) makes carriageways fit beside each other: missing lane counts come from the same street, lanes narrow to the mapped gap, halves of a divided road that would still overlap are moved apart by a metre or two, and ramps down to the river tunnels are taken off the street. Full order: `bake_city.py`, `footbridges.py`, `bake_poi.py`, `heritage.py`, `signals.py`, `bund.py`, `yuyuan.py`, `signs.py`. Drivers keep junctions open when there is no room beyond, and go round whoever stands in their lane.
+Centre lines, directions and lane counts are OpenStreetMap's. `tools/fit_roads.py` (called by `bake_city.py`) makes carriageways fit beside each other: missing lane counts come from the same street, lanes narrow to the mapped gap, halves of a divided road that would still overlap are moved apart by a metre or two, and ramps down to the river tunnels are taken off the street. Full order: `bake_city.py`, `footbridges.py`, `decks.py`, `bake_poi.py`, `heritage.py`, `signals.py`, `bund.py`, `yuyuan.py`, `signs.py`. Drivers keep junctions open when there is no room beyond, and go round whoever stands in their lane.
 
 ## Signs and lane arrows
 

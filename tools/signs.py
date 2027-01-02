@@ -174,6 +174,29 @@ def back_along(u, v, d):   # point d metres back from node u on the way towards 
         if not nx or min(nx)[0] > .6: return None
         a, c = c, min(nx)[1]; seen.add(c); L += dist(P[a], P[c])
     h = head(P[c], P[a]); t = L-d; j = next(j for z, j, _ in E[a] if z == c); return P[c][0]+math.cos(h)*t, P[c][1]+math.sin(h)*t, h, W[j], j, (c, a)
+short = lambda z: z
+def nextcross(root, u, v, own):   # the next street worth naming when one leaves this junction through u, v
+    a, c, L = u, v, dist(P[u], P[v]); seen = {u, v}; second = None
+    while L < 1100:
+        q = find(c) if c in JS else None
+        if q is not None and q != root and q in J:
+            h = head(P[a], P[c]); X = [g for g in J[q][2] if g["nm"] is not None and zh(g["nm"]) != zh(own) and abs(math.sin(g["h"]-h)) > .55]
+            big = [g for g in X if g["c"] <= 8 and not zh(g["nm"]).endswith(("弄", "里", "坊"))]
+            if big:
+                t = max(big, key=lambda g: g["w"])["nm"]; z = zh(t)
+                for g in big:   # 茂名南路 on one side and 茂名北路 on the other: written 茂名南(北)路
+                    y = zh(g["nm"])
+                    if len(y) == len(z) and y != z and y[:-2] == z[:-2] and {y[-2], z[-2]} in ({"南", "北"}, {"东", "西"}): return [t, g["nm"]] if z[-2] in "南东" else [g["nm"], t]
+                return t
+            if X and second is None: second = max(X, key=lambda g: g["w"])["nm"]
+        nx = [(abs(wrap(head(P[c], P[z])-head(P[a], P[c]))), z) for z, j, _ in E[c] if z not in seen and car(j)]
+        if not nx or min(nx)[0] > .9: break
+        a, c = c, min(nx)[1]; seen.add(c); L += dist(P[a], P[c])
+    return second
+def leads(A, t):
+    G = [(g, z) for g in J[A["root"]][2] for z in g["a"] if turn(wrap(z["h"]-A["H"])) == t and z["nm"] is not None and car(z["j"])]
+    if not G: return -1
+    g, z = max(G, key=lambda q: (q[1]["go"], q[1]["w"])); r = nextcross(A["root"], z["u"], z["v"], z["nm"]); return -1 if r is None else r
 bs = collections.Counter()
 for A in AP:
     if A["c"] > 6 or A["w"] < 6.5 or A["nm"] is None: continue
@@ -188,10 +211,13 @@ for A in AP:
         x, y, h, way, j, _ = q
         for r in (.95, 1.6, 2.4):
             X, Y = x+math.sin(h)*(way[3]/2+r), y-math.cos(h)*(way[3]/2+r)
-            if free(X, Y, .45) and not any(abs(wrap(z[2]-h)) < .8 and math.hypot(z[0]-X, z[1]-Y) < 60 for z in boards): boards.append((X, Y, h, sd, A["nm"])); done = True; break
+            if free(X, Y, .45) and not any(abs(wrap(z[2]-h)) < .8 and math.hypot(z[0]-X, z[1]-Y) < 60 for z in boards): boards.append((X, Y, h, sd, A["nm"], [leads(A, t) for t in "LSR"])); done = True; break
         if done: break
     if done: bs["boards"] += 1; bs["left+right" if "L" in sd and "R" in sd else "one side"] += 1; bs["straight on"] += "S" in sd; bs["no entry shown"] += any(not v[1] for v in sd.values())
 print(dict(bs))
+if "boards" in sys.argv:   # only the boards, leaving painted tiles alone
+    J_ = json.load(open(D+"signs.json")); r2 = lambda v: round(v, 2); J_["board"] = [[r2(x), r2(-y), round(h, 3), nm]+[([sd[k][0], int(sd[k][1])] if k in sd else 0) for k in "LSR"]+[letter(zh(nm), h)]+ld for x, y, h, sd, nm, ld in boards]
+    json.dump(J_, open(D+"signs.json", "w"), separators=(",", ":")); print("boards", len(boards), "with a street ahead", sum(b[5][1] != -1 for b in boards), "left", sum(b[5][0] != -1 for b in boards), "right", sum(b[5][2] != -1 for b in boards)); k = min(boards, key=lambda b: math.hypot(b[0]+1429, b[1]+526+60)); print([zh(k[4])]+[(t, zh(k[3][t][0])) for t in k[3]]+[q if q == -1 else [zh(i) for i in q] if isinstance(q, list) else zh(q) for q in k[5]]); sys.exit()
 # ---------- speed limits: as tagged; else as tagged elsewhere on the same street; else the usual figure for this class of street in the city
 sp = collections.defaultdict(collections.Counter); raw = json.load(gzip.open(RAW+"highways.json.gz")); raw = raw.get("elements", raw) if isinstance(raw, dict) else raw; TG = []; TV = []
 for e in raw:
@@ -299,7 +325,7 @@ for z in ax:
     if z.endswith("路") and t and t in "东西南北" and (t in "南北") != ns_: odd[z] = "NS" if ns_ else "EW"
 print("plates whose letter points away from the real bearing:", bad, "| streets whose axis differs from their name:", odd)
 if DRY: sys.exit()
-r2 = lambda v: round(v, 2); J_ = dict(post=[[r2(x), r2(-y), s]+[[nm, round(math.pi/2+h if False else h, 3), l] for nm, h, l in pl] for x, y, pl, s in posts], board=[[r2(x), r2(-y), round(h, 3), nm]+[([sd[k][0], int(sd[k][1])] if k in sd else 0) for k in "LSR"]+[letter(zh(nm), h)] for x, y, h, sd, nm in boards], round=[[r2(x), r2(-y), round(h, 3), k] for x, y, h, k in rounds], lanes=masks)
+r2 = lambda v: round(v, 2); J_ = dict(post=[[r2(x), r2(-y), s]+[[nm, round(math.pi/2+h if False else h, 3), l] for nm, h, l in pl] for x, y, pl, s in posts], board=[[r2(x), r2(-y), round(h, 3), nm]+[([sd[k][0], int(sd[k][1])] if k in sd else 0) for k in "LSR"]+[letter(zh(nm), h)]+ld for x, y, h, sd, nm, ld in boards], round=[[r2(x), r2(-y), round(h, 3), k] for x, y, h, k in rounds], lanes=masks)
 json.dump(J_, open(D+"signs.json", "w"), separators=(",", ":")); print("signs.json", len(json.dumps(J_))//1024, "KB")
 cell = collections.defaultdict(list)
 for r, col in quads: cell[int((r[0][0]-X0)//TS), int((r[0][1]-Y0)//TS)].append((r, col))

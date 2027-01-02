@@ -27,6 +27,12 @@ for k in range(nw):
         for a, b in zip(ids, ids[1:]):
             if a != b and P[a][2] < 30 and P[b][2] < 30 and P[a][:2] != P[b][:2]: road.append(LineString([(P[a][0]/100, P[a][1]/100), (P[b][0]/100, P[b][1]/100)])); half.append(w/16)
 RT = STRtree(road); onroad = lambda x, y, m: any(road[i].distance(Point(x, y)) < half[i]+m for i in RT.query(Point(x, y).buffer(20)))
+def median(x, y):   # between the two halves of a divided road: real footbridges step over it from pavement to pavement
+    P_ = Point(x, y); v = []
+    for i in RT.query(P_.buffer(22)):
+        q = road[i].interpolate(road[i].project(P_)); d = q.distance(P_)
+        if half[i] > 2.4 and .01 < d < half[i]+7: v.append(((q.x-x)/d, (q.y-y)/d))
+    return any(a[0]*b[0]+a[1]*b[1] < -.75 for a in v for b in v)
 length = lambda p: sum(math.dist(a[:2], b[:2]) for a, b in zip(p, p[1:])); new = {}; stat = collections.Counter(); add = b""; na = 0
 def dense(p, d):
     out = []
@@ -64,7 +70,7 @@ for comp in C.values():
         d = 5.
         while d < L-3:
             i = next(j for j in range(1, len(t)) if t[j] >= d); f = (d-t[i-1])/max(.01, t[i]-t[i-1]); u, v = p[i-1], p[i]; x, y, h = (u[j]+(v[j]-u[j])*f for j in range(3))
-            if h > 3.4 and not onroad(x, y, .9): add += struct.pack("<iiHhBBH", round(x*100), round(y*100), round(h*100), round(math.atan2(v[1]-u[1], v[0]-u[0])*10000), min(255, q[0]*8//100), 2, 0); na += 1; d += 13
+            if h > 3.4 and not onroad(x, y, 1.3) and not median(x, y): add += struct.pack("<iiHhBBH", round(x*100), round(y*100), round(h*100), round(math.atan2(v[1]-u[1], v[0]-u[0])*10000), min(255, q[0]*8//100), 2, 0); na += 1; d += 13
             else: d += 1.5
 print(dict(stat), "piers", na); steep = [max((abs(a[2]-b[2])/max(.05, math.dist(a[:2], b[:2])) for a, b in zip(q[5], q[5][1:])), default=0) for q in S if q[1] > 10]; print("steepest", sorted(round(v, 2) for v in steep)[-8:])
 open(D+"strips.bin", "wb").write(gzip.compress(struct.pack("<II", len(S), nc+na)+b"".join(struct.pack("<HHBBBB", len(p), w, cl, fl, e0, e1)+b"".join(struct.pack("<iiH", round(x*100), round(y*100), round(h*100)) for x, y, h in p) for w, cl, fl, e0, e1, p in S)+cols+add, 9))
