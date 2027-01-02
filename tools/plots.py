@@ -56,6 +56,7 @@ cm = np.zeros((H, W), np.uint8)
 for e in load("areas"):
     if e.get("tags", {}).get("landuse") in ("construction", "brownfield"):
         for p in polys(e):
+            if p.contains(Point(-1578, 234)): continue   # finished long ago, a small garden in street view
             m = np.zeros((H, W), np.uint8) if False else None; x, y, X, Y = [int(v) for v in (p.bounds[0]-x0, p.bounds[1]-y0, p.bounds[2]-x0+1, p.bounds[3]-y0+1)]; x, y = max(0, x), max(0, y); X, Y = min(W, X), min(H, Y)
             if X-x < 8 or Y-y < 8: continue
             s_ = np.zeros((Y-y, X-x), np.uint8); cv2.fillPoly(s_, [np.round(np.array(p.exterior.coords)-[x0+x, y0+y]).astype(np.int32)], 1); a = s_.sum()

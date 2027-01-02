@@ -31,6 +31,8 @@ vec3 room(vec2 f,vec2 size,float depth,vec3 v,vec2 id,float lum,float shop){
 }
 vec3 texA(float l,vec2 uv,float s){return texture(tWC,vec3(uv/s,l)).rgb;}
 void nrmA(float l,vec2 uv,float s,float k){vec3 q=texture(tWN,vec3(uv/s,l)).rgb; fN.xy+=(q.rg*2.-1.)*k; fRough=q.b;}
+// main colours looked up in street view for single buildings (tools/looks.py)
+vec3 PAINT(float i){return i<1.5?vec3(.74,.72,.67):i<2.5?vec3(.80,.72,.57):i<3.5?vec3(.25,.155,.11):i<4.5?vec3(.47,.19,.13):i<5.5?vec3(.50,.49,.47):i<6.5?vec3(.085,.085,.09):i<7.5?vec3(.66,.50,.35):i<8.5?vec3(.05,.15,.26):i<9.5?vec3(.03,.16,.14):i<10.5?vec3(.16,.23,.27):i<11.5?vec3(.022,.05,.11):i<12.5?vec3(.05,.05,.055):i<13.5?vec3(.16,.115,.055):i<14.5?vec3(.42,.17,.115):vec3(.86,.86,.84);}
 void facade(inout vec3 col,vec3 vt,float dist){
   float seed=vSt.y/255.; float sty=mod(vSt.x,16.); float roof=floor(vSt.x/16.+.01); vec2 uv=vWall.xy; float L=vWall.y; float u=vWall.x; float y=vP.y; float H=vWall.w,M=vWall.z; float shops=vSt.z;
   vec3 s123=texelFetch(tSeed,ivec2(int(vSt.y+.5),0),0).rgb; float s1=s123.x,s2=s123.y,s3=s123.z; float px=max(length(vec2(dFdx(u),dFdy(u))),length(vec2(dFdx(y),dFdy(y))));
@@ -55,6 +57,11 @@ void facade(inout vec3 col,vec3 vt,float dist){
   else if(sty>8.5){ fh=3.75; bw=3.0; wa=vec2(.24,.20); wb=vec2(.76,.80); float lo=1.-smoothstep(7.9,8.0,y),hi=smoothstep(H-4.6,H-4.5,y); float st_=max(lo,hi); vec3 br=texA(0.,vec2(u,y),1.05)*mix(vec3(1.45,1.0,.86),vec3(1.15,.92,.84),s2); base=mix(br,texA(3.,vec2(u,y),2.6)*vec3(1.0,.95,.86),st_); if(st_>.5)nrmA(3.,vec2(u,y),2.6,.8);else nrmA(0.,vec2(u,y),1.05,1.); frame=vec3(.09,.08,.07); arch=step(.4,s2)*0.; recess=.28; shopH=4.2; }
   else if(sty>7.5){ fh=3.6; bw=3.0; wa=vec2(.12,.24); wb=vec2(.88,.86); base=mix(vec3(.74,.71,.64),vec3(.095,.036,.028),step(s2,.36))*(.8+.3*texA(2.,vec2(u,y),3.).g); nrmA(2.,vec2(u,y),3.,.5); frame=vec3(.085,.030,.022); shopH=3.6; }
   else { base=texA(10.,vec2(y,u),2.)*vec3(.62,.70,.78); nrmA(10.,vec2(y,u),2.,1.); fRough=.5; col=base*(.7+.4*stain); return; }
+  float pn=floor(vSt.w+.5); if(pn>12.5&&pn<13.5&&vP.x>-1895.)pn=12.; bool pg=pn>7.5&&pn<11.5;
+  if(pn>.5&&!pg&&glassy<.5){ float g=clamp(dot(base,vec3(.33))/.55,.55,1.35); vec3 k=PAINT(pn); base=k*mix(1.,g,.55)*(.92+.16*vn(vec2(u*.7,y*.5)));
+    if(pn>11.5&&pn<12.5){ float w=fract(y/1.75+.10*sin(u*.22)); base=mix(base,mix(vec3(.80,.79,.76),vec3(.55,.40,.17),step(vP.z,0.)<.5?1.:0.),smoothstep(.62,.66,w)*(1.-smoothstep(.96,1.,w))); wa.x=.02; wb.x=.98; wa.y=.34; wb.y=.58; }
+    if(pn>12.5&&pn<13.5){ vec2 q=vec2(u/.9,y/.7); q.x+=.5*mod(floor(q.y),2.); float e=h21(floor(q)+seed); base=mix(vec3(.05,.04,.03),vec3(.36,.25,.10),step(.45,e)*(.35+.65*fract(q.y))); wa=vec2(.30,.30); wb=vec2(.70,.72); }
+    if(pn>13.5&&pn<14.5){ float e=step(abs(fract(u/3.)-.5),.13)+step(fract(y/3.7),.16)+step(y,5.); base=mix(base,vec3(.80,.76,.66),min(1.,e)); } }
   float n=max(1.,floor(L/bw+.35)); float cw=L/n; float cx=floor(min(u,L-.001)/cw); float g0=M>.1?M:0.; float yy=y-g0; float fl=floor(yy/fh); vec2 id=vec2(cx+seed*517.,fl+seed*91.); vec2 f=vec2(u/cw-cx,yy/fh-fl); vec2 cs=vec2(cw,fh); vec2 aw=vec2(px)/cs*.75;
   float blank=step(n,1.5)*step(L,2.2); float top=step(H-.2,y)+step(H-fh*.3,yy+fh*.0)*0.; float detail=1.-smoothstep(.28,1.1,px); blank=max(blank,top);
   bool shop=shops>.5&&shops<1.5&&shopH>0.&&y<shopH&&L>4.;
@@ -70,7 +77,7 @@ void facade(inout vec3 col,vec3 vt,float dist){
     col=mix(vec3(.02),vec3(.09,.085,.08),mull); fEmit+=rm*(1.-mull)*mix(.80,1.45,lit); fRough=mix(.06,.4,mull); fGlass=(1.-mull)*.7; fN=vec3(0.,0.,1.); return;
   }
   if(glassy>.5){
-    float sp=1.-smoothstep(.30,.30+aw.y,f.y); float mx=1.-box(vec2(f.x,.5),vec2(.028,0.),vec2(.972,1.),vec2(aw.x,1.)); float my=max(1.-smoothstep(.018,.018+aw.y,f.y),1.-smoothstep(.0,.012+aw.y,abs(f.y-.31))); float m=max(mx*step(.25,s3+.2),my)*detail; vec3 tint=s1<.35?vec3(.045,.075,.095):s1<.6?vec3(.035,.06,.055):s1<.8?vec3(.075,.07,.065):vec3(.03,.045,.08);
+    float sp=1.-smoothstep(.30,.30+aw.y,f.y); float mx=1.-box(vec2(f.x,.5),vec2(.028,0.),vec2(.972,1.),vec2(aw.x,1.)); float my=max(1.-smoothstep(.018,.018+aw.y,f.y),1.-smoothstep(.0,.012+aw.y,abs(f.y-.31))); float m=max(mx*step(.25,s3+.2),my)*detail; vec3 tint=s1<.35?vec3(.045,.075,.095):s1<.6?vec3(.035,.06,.055):s1<.8?vec3(.075,.07,.065):vec3(.03,.045,.08); if(pn>.5)tint=PAINT(pn)*.85;
     col=mix(mix(tint,tint*1.7+.02,sp),frame*.55,m); fRough=mix(.045,.38,m); fGlass=1.-m; fMetal=mix(.0,.6,m); float jt=(1.-smoothstep(.15,.9,px)); fN.xy=(h22(id)-.5)*.022*jt*(1.-m); gSunMul=mix(1.,.6,1.-m);
     float rid=floor(u/(cw*3.)); vec2 oid=vec2(rid+seed*517.,fl+seed*91.); float on2=step(h21(oid+1.3),.40)*lit; float l2=on2*(.3+.7*h21(oid+5.)); vec3 lc=mix(vec3(1.,.80,.56),vec3(.80,.92,1.),step(.45,h21(oid+7.)));
     if(px<.5&&dist<260.){ vec3 rm=room(vec2(fract(u/(cw*3.)),(f.y-.31)/.69),vec2(cw*3.,fh*.69),6.,vt,oid,l2*1.1,0.); fEmit+=rm*(1.-m)*(1.-sp)*.8*mix(vec3(1.),lc,lit);} else fEmit+=lc*l2*.33*(1.-sp*.8)*(1.-m*.7);
