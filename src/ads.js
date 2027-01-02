@@ -26,7 +26,7 @@ export class Ads {
     this.tried = new Set(); this.M = new T.Matrix4(); this.R = new T.Matrix4(); this.v = new T.Vector3();
   }
   /** Open pavement at a point in an object's own axes (a along its width, b in front of it)? */
-  free(x, z, yaw, a, b, r) { const S = Math.sin(yaw), C = Math.cos(yaw), X = x + S * b + C * a, Z = z + C * b - S * a, G = this.w.ground, k = G.kindAt(X, Z); if (k < 1 || k > 5 || k === 2) return false; let bad = false; const hit = () => { bad = true; }; this.w.walls(X, Z, r + .2, hit); G.solids(X, Z, r, hit); return !bad; }
+  free(x, z, yaw, a, b, r) { const S = Math.sin(yaw), C = Math.cos(yaw), X = x + S * b + C * a, Z = z + C * b - S * a, G = this.w.ground, k = G.kindAt(X, Z); if (k < 1 || k > 5 || k === 2 || G.deckAt?.(X, Z, r)) return false; let bad = false; const hit = () => { bad = true; }; this.w.walls(X, Z, r + .2, hit); G.solids(X, Z, r, hit); return !bad; }
   solid(x, z, yaw, a, l, r) { const S = Math.sin(yaw), C = Math.cos(yaw); addSolid(this.w.ground.extra, [x + C * a, z - S * a, C * l, -S * l, r]); }
   near(x, z, r, ty) { return this.list.some(e => (!ty || e.ty === ty) && Math.abs(e.x - x) < r && Math.hypot(e.x - x, e.z - z) < r); }
   way(w, k, l, mall) { const step = mall ? 38 : 75; for (let i = 0; i < Math.max(1, Math.round(l / step)); i++) for (const sd of [1, -1]) { const r = h(w.id, k + i * 5, sd); if (r < (mall ? .8 : w.c <= 6 ? .5 : .22)) this.todo.push({ w, k, sd, mall, ty: !mall && w.c >= 8 ? 'board' : 'box', s: (i + .2 + .6 * h(k, i, w.id)) * l / Math.max(1, Math.round(l / step)), r }); } }

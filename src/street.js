@@ -47,7 +47,7 @@ export class Street {
   }
   reset() { this.last = [1e9, 0]; this.boot = 0; }
   /** Is this spot open pavement, away from walls and other things? */
-  open(x, z, r = .3, wall = .3) { const G_ = this.w.ground, k = G_.kindAt(x, z); if (k < 1 || k > 5 || k === 2) return false; let bad = false; const h = () => { bad = true; }; this.w.walls(x, z, r + wall, h); if (!bad) G_.solids(x, z, r, h); return !bad; }
+  open(x, z, r = .3, wall = .3) { const G_ = this.w.ground, k = G_.kindAt(x, z); if (k < 1 || k > 5 || k === 2 || G_.deckAt?.(x, z, r)) return false; let bad = false; const h = () => { bad = true; }; this.w.walls(x, z, r + wall, h); if (!bad) G_.solids(x, z, r, h); return !bad; }
   at(o, a, b) { const S = Math.sin(o.yaw), C = Math.cos(o.yaw); return [o.x + C * a + S * b, o.z - S * a + C * b]; }
   add(ty, x, z, yaw, y = .13, o = {}) { const e = { ty, x, z, yaw, y, ...o }; this.items.push(e); return e; }
   solid(x, z, yaw, l, r) { addSolid(this.w.ground.extra, [x, z, Math.cos(yaw) * l, -Math.sin(yaw) * l, r]); }

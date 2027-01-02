@@ -164,6 +164,7 @@ br = max(low, key=lambda v: len(v[2]))[2]; bl = LineString([(x, -z) for x, z, _ 
 for s_ in np.arange(1.5, bl.length-1, 1.9):
     p, a = bl.interpolate(s_), bl.interpolate(min(bl.length, s_+.3)); u = (a.x-p.x, a.y-p.y); m = math.hypot(*u) or 1; sg = 1 if int(s_/1.9) % 2 else -1; q = (p.x-u[1]/m*sg*.85, p.y+u[0]/m*sg*.85)
     if solid.distance(Point(q)) > .5: J["stand"].append([round(q[0], 2), round(-q[1], 2), round(math.atan2(-u[1]/m*sg, -u[0]/m*sg), 2), 2])
+lane_ = unary_union([l for l, t in ped]); n_ = len(J["stand"]); J["stand"] = [s for s in J["stand"] if s[3] == 2 or lane_.distance(Point(s[0], -s[1])) > 2.1]; print("standing places off the riding line", n_, "->", len(J["stand"]))
 print({k: len(v) for k, v in J.items() if isinstance(v, (list, dict))})
 # ---------- shop signs: only on the bazaar; no sign on garden halls, the lake house or the plan boards
 Z = json.load(open(D+"places.json")); SB = unary_union([Polygon(q["P"]).buffer(.0) for q in out if q["k"] == "shop" and q["H"] > 6.4]).buffer(1.2); bad = ("Yu Garden 40 Yuan", "Jardín Yuyuan", "上海市豫園", "湖心亭", "Lake-center Tea House", "湖滨美食楼", "全季酒店", "Shanghai Old Town", "上海豫園老街古城公園", "南翔饅頭店", "Lu Bo Lang")
