@@ -16,8 +16,14 @@ export class Rider {
     this.body.traverse(o => { if (o.isBone) (this.B ||= {})[o.name] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.layers.set(1); o.layers.enable(0); o.material = character(o.material); } });
     this.body.updateMatrixWorld(true); this.rest = {}; this.restM = {}; for (const k in this.B) { const b = this.B[k]; this.restM[k] = b.matrixWorld.clone(); this.rest[k] = { q: b.quaternion.clone(), p: b.position.clone(), w: b.getWorldQuaternion(new T.Quaternion()) }; }
     const wp = k => this.B[k].getWorldPosition(new V()); this.len = {}; for (const s of ['l', 'r']) this.len[s] = { a: [wp('upperarm_' + s).distanceTo(wp('lowerarm_' + s)), wp('lowerarm_' + s).distanceTo(wp('hand_' + s))], g: [wp('thigh_' + s).distanceTo(wp('calf_' + s)), wp('calf_' + s).distanceTo(wp('foot_' + s))] };
+    { // open-ear sports earphones: a band round the back of the head, hooks over the ears, pads on the cheekbones
+      const g = this.phones = new T.Group(), band = lit(new T.MeshStandardMaterial({ color: 0xf2f0ea, roughness: .38 }), null, 'ep'), tip = lit(new T.MeshStandardMaterial({ color: 0xe8641b, roughness: .42 }), null, 'eq'), add = (q, m) => { const o = new T.Mesh(q, m); o.layers.set(1); o.layers.enable(0); o.castShadow = true; g.add(o); }, tube = (L, r, n = 24) => new T.TubeGeometry(new T.CatmullRomCurve3(L.map(p => new V(...p))), n, r, 8);
+      add(tube([[.087, .038, -.030], [.090, .014, -.050], [.083, -.004, -.082], [.052, -.012, -.120], [0, -.014, -.136], [-.052, -.012, -.120], [-.083, -.004, -.082], [-.090, .014, -.050], [-.087, .038, -.030]], .0036, 56), band);
+      for (const s of [1, -1]) { add(tube([[s * .087, .038, -.030], [s * .089, .056, -.016], [s * .087, .055, .004], [s * .083, .042, .019], [s * .081, .032, .026]], .0040, 20), band); add(new T.CapsuleGeometry(.0105, .016, 4, 12).rotateZ(Math.PI / 2 * 0).scale(.62, 1, 1).rotateX(-.35).translate(s * .084, .026, .028), tip); add(new T.CapsuleGeometry(.0085, .020, 4, 12).rotateX(.5).translate(s * .091, .008, -.050), tip); }
+      const h = this.restM.head, p = new V().setFromMatrixPosition(h); g.matrixAutoUpdate = false; g.matrix.copy(h).invert().multiply(new T.Matrix4().makeTranslation(p.x, p.y, p.z)); this.B.head.add(g); }
     this.sp = this.pitch; this.free = new T.Object3D(); this.scene = scene; this.pel0 = wp('pelvis'); this.ck = 0; this.stand = 0; this.t = 0;
   }
+  ears(on) { this.phones.visible = !!on; }
   use(k) { const v = this.veh[k]; Object.assign(this, v); this.kind = k; for (const q in this.veh) this.veh[q].bike.visible = q === k; }
   // rotate a bone about an axis given in bike space
   rot(k, ax, a) { const b = this.B[k]; b.parent.getWorldQuaternion(_p); this.inv.copy(this.pitchQ).invert(); _p.premultiply(this.inv); _q.setFromAxisAngle(ax, a); const w = _p.clone().multiply(b.quaternion).premultiply(_q); b.quaternion.copy(_p.invert().multiply(w)); b.updateMatrixWorld(true); }

@@ -72,6 +72,10 @@ Two fifths of the buildings here are old low houses. `family()` in `src/arch.js`
 
 `tools/bund.py` (last in the order, once per bake) lays out everything between the kerb of Zhongshan Road and the river wall along the real river line: granite walk, flower wall with openings, two planted belts, lamps, benches, kiosks, places to stand at the rail, the ferry pontoons mapped by OpenStreetMap and the fairway for boats. `src/bund.js` builds it, fills it with people and runs the ferries, cruise boats and barges. In reality the walk stands a few metres above the road on top of the flood wall; here it is level so that one can ride onto it.
 
+## Music
+
+The rider's earphones play four original pieces written for this game. `tools/music.py` holds the scores and renders them to `site/assets/music` with sampled instruments from the [Fluid R3 soundfont](https://github.com/gleitz/midi-js-soundfonts) (Frank Wen, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)); percussion is synthesised. `src/music.js` picks a piece to suit place and weather. N skips, L takes the earphones off. The bronze bull on the Bund is our own sculpture, made in `tools/statues.py`.
+
 ## Roads
 
 Centre lines, directions and lane counts are OpenStreetMap's. `tools/fit_roads.py` (called by `bake_city.py`) makes carriageways fit beside each other: missing lane counts come from the same street, lanes narrow to the mapped gap, halves of a divided road that would still overlap are moved apart by a metre or two, and ramps down to the river tunnels are taken off the street. Full order: `bake_city.py`, `bake_poi.py`, `heritage.py`, `signals.py`, `bund.py`. Drivers keep junctions open when there is no room beyond, and go round whoever stands in their lane.

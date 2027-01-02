@@ -4,7 +4,7 @@ Usage: python3 statues.py [names...]   ->  w/statues/<name>.npz ;  python3 statu
 import sys, os, struct, gzip, math; sys.path.insert(0, ".")
 import numpy as np
 OUT = "/home/claude/w/statues/"; os.makedirs(OUT, exist_ok=True)
-ORDER = ["marshal", "conductor", "scholar", "busta", "bustb", "pair", "ride", "reader", "camera", "pinwheel", "lion", "bigcat"]
+ORDER = ["marshal", "conductor", "scholar", "busta", "bustb", "pair", "ride", "reader", "camera", "pinwheel", "lion", "bigcat", "bull"]
 if sys.argv[1:] == ["pack"]:
     b = bytearray(struct.pack("<I", len(ORDER)))
     for n in ORDER:
@@ -275,6 +275,31 @@ def bigcat():
         d = smin(d, cap(x,y,z,(.10,1.10,.16),(.44,1.02,.07),.05,.045), .03); d = smin(d, cap(x,y,z,(.44,1.02,.07),(.50,.62,.07),.045,.045), .02); d = smin(d, ell(x,y,z,(.50,.50,.08),(.07,.13,.07)), .03)
         return np.minimum(d, slab(x,y,z,(0,0,-.045),(1.16,2.46,.13),.015))
     solid("bigcat", f, (-.64,-1.30,-.12), (.64,1.30,1.46), .017, (12000,2000), 0.)
+def bull():
+    """A bull standing its ground: weight on the hind legs, near forefoot set ahead, head up and a little to the side. Our own animal. Faces -y."""
+    def f(x, y, z):
+        ax_ = np.abs(x); d = ell(x,y,z,(0,.30,1.02),(.36,.80,.40)); d = smin(d, ell(x,y,z,(0,-.50,1.02),(.37,.46,.50)), .16); d = smin(d, ell(x,y,z,(0,-.42,1.43),(.19,.42,.20)), .16)   # barrel, chest, crest
+        d = smin(d, ell(ax_,y,z,(.19,.88,1.08),(.24,.34,.40)), .12); d = smin(d, ell(x,y,z,(0,.62,1.36),(.20,.44,.10)), .12); d = smin(d, ell(ax_,y,z,(.26,-.52,.98),(.17,.27,.36)), .09); d = smin(d, ell(ax_,y,z,(.16,1.14,1.16),(.12,.12,.16)), .08)
+        # legs: shoulder, knee, cannon, hoof; the pairs stand differently
+        for sg, fk, ff, bk, bf in ((1, (.235,-.74,.52), (.235,-.80,.16), (.25,1.10,.56), (.25,.98,.17)), (-1, (-.235,-.52,.50), (-.235,-.47,.16), (-.25,.88,.55), (-.25,.84,.17))):
+            d = smin(d, cap(x,y,z,(sg*.25,-.55,.86),fk,.155,.098), .07); d = smin(d, cap(x,y,z,fk,(ff[0],ff[1],.22),.086,.060), .035); d = smin(d, ell(x,y,z,(fk[0],fk[1]-.02,fk[2]-.02),(.088,.085,.10)), .03); d = smin(d, ell(x,y,z,(ff[0],ff[1]-.01,.20),(.070,.072,.055)), .02); d = smin(d, cap(x,y,z,(ff[0],ff[1]-.03,.14),(ff[0],ff[1]-.060,.02),.066,.098), .02)
+            d = smin(d, cap(x,y,z,(sg*.24,.92,.98),(sg*.25,.90 if sg > 0 else .70,.74),.20,.145), .08); d = smin(d, cap(x,y,z,(sg*.25,.90 if sg > 0 else .70,.74),bk,.135,.078), .05); d = smin(d, cap(x,y,z,bk,(bf[0],bf[1],.22),.072,.058), .03); d = smin(d, ell(x,y,z,(bk[0],bk[1]+.02,bk[2]+.01),(.062,.085,.095)), .03); d = smin(d, ell(x,y,z,(bf[0],bf[1]-.01,.20),(.068,.070,.055)), .02); d = smin(d, cap(x,y,z,(bf[0],bf[1]-.03,.14),(bf[0],bf[1]-.060,.02),.064,.096), .02)
+            for h_ in (ff, bf): d = np.maximum(d, -slab(x,y,z,(h_[0],h_[1]-.15,.05),(.012,.10,.12),.004))   # cloven
+        # neck and head, turned a little to its left
+        d = smin(d, cap(x,y,z,(0,-.62,1.28),(.03,-1.02,1.50),.33,.235), .13); w = .030*np.sin(y*26+z*9); d = smin(d, cap(x,y,z,(.02,-.98,1.18),(0,-.72,.72),.055,.085)-w*.25, .11)   # dewlap
+        c, s_ = math.cos(.30), math.sin(.30); u = (x-.04)*c+(y+1.08)*s_; v = -(x-.04)*s_+(y+1.08)*c; q = z-1.56; c2, s2 = math.cos(.52), math.sin(.52); V_ = v*c2-q*s2*-1.; Q_ = -v*s2*-1.+q*c2; V_, Q_ = v*c2+q*s2, -v*s2+q*c2; A = np.abs(u)   # head frame: V_ back along the face, Q_ up from it
+        h = ell(A,V_,Q_,(0,-.06,.02),(.185,.215,.185)); h = smin(h, cap(u,V_,Q_,(0,-.16,-.01),(0,-.47,-.05),.150,.108), .08); h = smin(h, ell(u,V_,Q_,(0,-.52,-.055),(.118,.080,.092)), .05); h = smin(h, slab(A,V_,Q_,(0,-.20,.125),(.20,.20,.03),.014), .07); h = smin(h, ell(A,V_,Q_,(.115,-.20,.075),(.055,.070,.045)), .03)
+        h = smin(h, ell(A,V_,Q_,(.135,-.10,-.09),(.065,.15,.10)), .05); h = np.minimum(h, ell(A,V_,Q_,(.142,-.215,.045),(.022,.030,.022))); h = smin(h, ell(A,V_,Q_,(.058,-.572,-.030),(.040,.034,.036)), .016); h = np.maximum(h, -ell(A,V_,Q_,(.064,-.605,-.030),(.017,.022,.013))); h = np.maximum(h, -slab(A,V_,Q_,(0,-.57,-.100),(.17,.13,.010),.004))
+        for i, (a_, b_, e_) in enumerate([(-.07,-.02,.17),(0,.0,.185),(.07,-.02,.17),(-.04,-.09,.175),(.045,-.09,.175),(0,-.155,.155)]): h = smin(h, ell(u,V_,Q_,(a_,b_,e_),(.050,.055,.040))-.006*np.sin(u*90+i)*np.sin(V_*80), .018)   # curls on the poll
+        h = smin(h, cap(A,V_,Q_,(.15,.02,.06),(.30,.06,.03),.040,.050), .03); h = smin(h, ell(A,V_,Q_,(.31,.06,.02),(.095,.030,.058)), .03); h = np.maximum(h, -ell(A,V_,Q_,(.32,.030,.022),(.065,.018,.034)))
+        for a_, b_, r0, r1 in (((.13,-.01,.13),(.27,-.01,.17),.064,.058), ((.27,-.01,.17),(.40,-.05,.255),.058,.045), ((.40,-.05,.255),(.455,-.11,.385),.045,.029), ((.455,-.11,.385),(.440,-.155,.495),.029,.010)): h = smin(h, cap(A,V_,Q_,a_,b_,r0,r1), .018)
+        d = smin(d, h, .05)
+        # folds of the neck, ribs, the line of the flank
+        d = d+.010*np.sin((y*1.0+z*.55)*34)*np.clip((-.55-y)/.3,0,1)*np.clip((z-.9)/.3,0,1)*np.clip((y+1.02)/.15,0,1)+.009*np.sin(y*27+z*4)*np.clip((.55-np.abs(y-.15))/.3,0,1)*np.clip((ax_-.18)/.1,0,1)
+        t = [(0,1.02,1.37),(.02,1.24,1.36),(.03,1.345,1.27),(.05,1.40,1.08),(.03,1.37,.84),(.05,1.40,.64)]   # tail
+        for a_, b_ in zip(t, t[1:]): d = smin(d, cap(x,y,z,a_,b_,.036,.030), .03)
+        d = d-.0+.014*np.exp(-((y+.30-(z-1.0)*.25)/.035)**2)*np.clip((ax_-.2)/.08,0,1)*np.clip((1.5-z)/.3,0,1)+.012*np.exp(-((y-.60-(z-1.)*.3)/.05)**2)*np.clip((ax_-.2)/.08,0,1); d = smin(d, ell(x,y,z,(.055,1.405,.54),(.062,.062,.15))-.010*np.sin(z*40+np.arctan2(x-.055,y-1.405)*3), .03); d = smin(d, ell(x,y,z,(0,.78,.66),(.075,.085,.105)), .03); return np.maximum(d, .004-z)
+    solid("bull", f, (-.72,-1.85,-.06), (.72,1.52,2.25), .0175, (17000,2600), .0015)
 if __name__ == "__main__":
     for n in sys.argv[1:] or ORDER:
         for o in list(bpy.data.objects): bpy.data.objects.remove(o)

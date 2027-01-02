@@ -46,6 +46,7 @@ ok = lambda p, r=.3: not road.buffer(.9).intersects(Point(p).buffer(r)) and not 
 foot = [line(w) for w in ways if w[1] in (11, 12) and len(w[4]) > 1 and line(w).intersects(win)]
 gaps = []; s = 24.
 while s < L-15: gaps.append(s); s += 46+random.random()*10
+sb = int(np.argmin(abs(C[:, 1]-700))); BULL = at(sb, R[sb]*.60); ST.append(BULL); gaps = sorted([g for g in gaps if abs(g-sb) > 26]+[sb-5, sb, sb+5])   # the bronze bull stands in a clearing of its own, open to the walk
 gap = lambda s, r: any(abs(s-g) < r for g in gaps)
 J = dict(edge=[], pave=[], wall=[], bed=[], lamp=[], bench=[], pot=[], ball=[], scope=[], kiosk=[], bin=[], stand=[], pier=[], path=[]); rr = lambda p: [round(p[0], 2), round(-p[1], 2)]; yaw = lambda a: round(math.atan2(math.cos(a), -math.sin(a)), 3)
 for i in range(0, len(S), 3): J["pave"].append([*rr(at(S[i], .30)), *rr(at(S[i], P[i]))]); J["edge"].append([*rr(at(S[i], .17)), yaw(ang(S[i]))])
@@ -111,7 +112,7 @@ while H:
 dst = max((p for p in rim if p in cost and p[1] < gy*.5), key=lambda p: d_[p[1], p[0]]); pa = [dst]
 while pa[-1] != src: pa.append(prev[pa[-1]])
 xy = np.array([[X0+(x+.5)*g_, Y0+(y+.5)*g_] for x, y in pa[::-1]]); k9 = np.ones(21)/21; sm = lambda v: np.convolve(np.pad(v, 10, mode="edge"), k9, mode="valid"); xy = np.stack([sm(sm(xy[:, 0])), sm(sm(xy[:, 1]))], 1)[::5]; J["path"] = [[round(x, 1), round(-y, 1), round(float(d_[int(min(gy-1, max(0, (y-Y0)/g_))), int(min(gx-1, max(0, (x-X0)/g_)))]*g_), 0)] for x, y in xy]
-print({k: len(v) for k, v in J.items()}, "trees", len(trees), "fairway", [J["path"][0], J["path"][len(J["path"])//2], J["path"][-1]]); json.dump(J, open(D+"bund.json", "w"), separators=(",", ":"))
+J["bull"] = [*rr(BULL), round(yaw(ang(sb))+math.pi, 3)]; print({k: len(v) for k, v in J.items()}, "trees", len(trees), "fairway", [J["path"][0], J["path"][len(J["path"])//2], J["path"][-1]]); json.dump(J, open(D+"bund.json", "w"), separators=(",", ":"))
 # the walk itself in the street graph, instead of the thin lines drawn there
 zone = Polygon([at(s, -2) for s in range(0, len(S), 10)]+[at(s, max(6, R[s]-5)) for s in range(0, len(S), 10)][::-1]).buffer(0); kill = [i for i, w in enumerate(ways) if w[1] in (11, 12) and len(w[4]) > 1 and max(N[j][2] for j in w[4]) < .3 and line(w).intersection(zone).length > .6*line(w).length]
 ways = [w for i, w in enumerate(ways) if i not in set(kill)]; nm = next((i for i, n in enumerate(names) if n[0] == "外滩"), None)
