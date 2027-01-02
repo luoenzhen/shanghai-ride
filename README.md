@@ -68,6 +68,10 @@ Two fifths of the buildings here are old low houses. `family()` in `src/arch.js`
 
 `src/highway.js` furnishes the decks from their outlines: camera gantries with an 80 km/h limit and a board that shows your speed, warning signs on the parapets, billboards on tall posts beside the road and on roofs it passes. Lamps stand on the outer parapets only; street lamps and trees below never reach through a deck.
 
+## Shop windows
+
+`src/windows.js` paints the glass of the 36 shops nearest to the rider (18 on phones): dish posters, cut-out lettering, frosted bands, curtains, lanterns, strings of lights, flat listings at estate agents, with the shop's own mapped name. What kind of decoration belongs to which kind of shop, and where it sits, follows street view; the pictures are all drawn in code, nothing is copied from photographs or brands.
+
 ## Open ground between the buildings
 
 `tools/plots.py` (last, after everything else that touches the ground tiles; running it again replaces its own work) deals with plots the map leaves empty. Where OpenStreetMap says *construction* or *brownfield* and little is built, `src/sites.js` puts up a printed hoarding with gates, concrete frames behind netting and tower cranes. Other bare paving within 46 m of a street gets lawns with edging, hedges along the street, trees, paths between, and here and there a row of parked cars. No buildings are invented: what is drawn on a building site is only typical of one.

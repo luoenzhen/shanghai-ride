@@ -115,7 +115,10 @@ for R in regions(m, 70):
                 P = (r.uniform(x, X), r.uniform(y, Y))
                 if inn.contains(Point(P)) and all(math.dist(P, a) > 4.6 for a in pts): pts.append(P); put(*P, 1, r.random()*6.28, r.uniform(.62, 1.0))
 print("gardens", dict(n)); json.dump([[round(v.centroid.x), round(-v.centroid.y), round(v.area)] for l in beds.values() for w, v in l if v.area > 180][::97], open("/home/claude/w/bedspots.json", "w"))
-cw_ = cv2.dilate(cm, ell(6)); q16 = lambda x, o: max(0, min(65535, round((x-o)/TS*65535))); size = 0
+cw_ = cv2.dilate(cm, ell(6)); sf_ = np.zeros((H, W), np.uint8)
+for a in json.load(open(D+"places.json"))["shops"]:
+    nx_, ny_, hw = math.sin(a[2]), -math.cos(a[2]), a[3]/2+1.5; c_ = [(a[0]+nx_*f-ny_*l, -a[1]+ny_*f+nx_*l) for f, l in ((-1, -hw), (-1, hw), (15, hw), (15, -hw))]; cv2.fillPoly(sf_, [np.round(np.array(c_)-[x0, y0]).astype(np.int32)], 1)
+q16 = lambda x, o: max(0, min(65535, round((x-o)/TS*65535))); size = 0
 for (i, j), (V, I, Kk, S, nm, mk, P) in T.items():
     ox, oy = x0+i*TS, y0+j*TS; v_, i_, s_ = [], [], []; nv = len(V)
     for p, whole in beds.get((i, j), []):
@@ -126,7 +129,7 @@ for (i, j), (V, I, Kk, S, nm, mk, P) in T.items():
             for e, f in zip(c, c[1:]):
                 if not any(abs(e[k]-w) < .05 and abs(f[k]-w) < .05 for k, w in ((0, ox), (0, ox+TS), (1, oy), (1, oy+TS))) and math.dist(e, f) > .1: s_.append((q16(e[0], ox), q16(e[1], oy), q16(f[0], ox), q16(f[1], oy), KERB+int(near((e[0]+f[0])/2, (e[1]+f[1])/2) < 9)))   # 3: with a hedge, along a street
     V2 = np.concatenate([V, np.array(v_, np.uint16).reshape(-1, 2)]); I2 = np.concatenate([I]+[t.astype(np.uint32) for t in i_]); K2 = bytes(Kk)+bytes([BED])*len(v_); S2 = S.tobytes()+b"".join(struct.pack("<HHHHI", *a) for a in s_)
-    if len(P): X_, Y_ = [(np.clip((ox if k == 0 else oy)-(x0 if k == 0 else y0)+P[:, 2*k].astype(int)/65535*TS+P[:, 2*k+1].astype(int)*256/65535*TS, 0, (W if k == 0 else H)-1)).astype(int) for k in (0, 1)]; P = P[~((P[:, 4] == 5) & (cw_[Y_, X_] > 0))]   # no garden wall in front of a hoarding
+    if len(P): X_, Y_ = [(np.clip((ox if k == 0 else oy)-(x0 if k == 0 else y0)+P[:, 2*k].astype(int)/65535*TS+P[:, 2*k+1].astype(int)*256/65535*TS, 0, (W if k == 0 else H)-1)).astype(int) for k in (0, 1)]; P = P[~((P[:, 4] == 5) & ((cw_[Y_, X_] > 0) | (sf_[Y_, X_] > 0)))]   # no garden wall in front of a hoarding or between a shop and its street
     P2 = P.tobytes()+b"".join(struct.pack("<HHBBBB", q16(x, ox), q16(y, oy), ty, int(r_ % (2*math.pi)/(2*math.pi)*255), min(255, int(sc*150)), MARK) for x, y, ty, r_, sc in props.get((i, j), []))
     d = struct.pack("<5I", len(V2), I2.size, len(S2)//12, nm, len(P2)//8)+V2.astype(np.uint16).tobytes()+I2.astype(np.uint32).tobytes()+K2+b"\0"*((4-len(K2) % 4) % 4)+S2+mk+P2; z = gzip.compress(d, 9, mtime=0); size += len(z); open(f"{D}t/{i}_{j}.bin", "wb").write(z)
 print("tiles %.1f MB" % (size/1e6))

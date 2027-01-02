@@ -24,7 +24,7 @@ function print() {
 }
 export class Sites {
   constructor(scene, list, ground, mat) {
-    this.scene = scene; this.mat = mat; this.on = new Map(); this.t = 0; const th = this.R = LITE ? 420 : 900; this.list = list.map(s => { const P = []; for (let i = 0; i < s.p.length; i += 2) { const q = P[P.length - 1] || [1e9, 0]; if (Math.hypot(s.p[i] - q[0], s.p[i + 1] - q[1]) > .25) P.push([s.p[i], s.p[i + 1]]); } const x = P.reduce((a, q) => a + q[0], 0) / P.length, z = P.reduce((a, q) => a + q[1], 0) / P.length; return { ...s, P, x, z, r: Math.max(...P.map(q => Math.hypot(q[0] - x, q[1] - z))) }; });
+    this.scene = scene; this.mat = mat; this.on = new Map(); this.t = 0; const th = this.R = LITE ? 420 : 900; this.list = list.map(s => { const P = []; for (let i = 0; i < s.p.length; i += 2) { const q = P[P.length - 1] || [1e9, 0]; if (Math.hypot(s.p[i] - q[0], s.p[i + 1] - q[1]) > .25) P.push([s.p[i], s.p[i + 1]]); } if (Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < .25) P.pop(); const x = P.reduce((a, q) => a + q[0], 0) / P.length, z = P.reduce((a, q) => a + q[1], 0) / P.length; return { ...s, P, x, z, r: Math.max(...P.map(q => Math.hypot(q[0] - x, q[1] - z))) }; });
     for (const s of this.list) s.P.forEach((a, i) => { const b = s.P[(i + 1) % s.P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 5); for (let k = 0; k < n; k++) { const t = (k + .5) / n; addSolid(ground.extra, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / n / 2, (b[1] - a[1]) / n / 2, .10]); } });
   }
   sheet() { return this.pm ||= (() => { const tx = print(), v = 1 / (222 * 4 + 136); return [lit(new T.MeshStandardMaterial({ map: tx, roughness: .6, side: T.DoubleSide }), () => {}, 'hoarding'), v]; })(); }
