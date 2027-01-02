@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Pool, partsOf } from './props.js';
 import { lit } from './shading.js';
 import { clamp, damp, lerp, wrap } from './util.js';
-import { light, toLine } from './city.js';
+import { light, toLine, edge } from './city.js';
 import { depth, over, blocker, along, playerBodies } from './collide.js';
 const STEP = 1.5, STEPS = 32;
 // half length, half width, wheelbase; then for drawing: body shape, texture sheet, wheel style, wheel radius, half track, front and rear axle
@@ -66,15 +66,18 @@ export class Traffic {
   /** Does this street lead on somewhere, or does it stop short? */
   leads(from, to, n, big) { if (!n) return true; const key = from + ',' + to + ',' + n + big; let v = this.lead_.get(key); if (v !== undefined) return v; v = false; const g = this.g, ya = Math.atan2(g.X[to] - g.X[from], g.Z[to] - g.Z[from]), t = { hw: big ? 1.3 : 1, tall: big ? 3.4 : 2.1, lane: .5 }; for (const [wi, k] of g.adj[to]) { const w = g.ways[wi]; if (!this.ok(w, t)) continue; for (const q of [k + 1, k - 1]) { if (v || q < 0 || q >= w.n.length || (w.one && q < k) || w.n[q] === from || g.broken(wi, Math.min(k, q))) continue; const m = w.n[q]; if (Math.abs(wrap(Math.atan2(g.X[m] - g.X[to], g.Z[m] - g.Z[to]) - ya)) > (big ? 1.75 : 2.1)) continue; if (this.offs(t, w, to, m) === null) continue; if (this.leads(to, m, n - 1, big)) v = true; } } this.lead_.set(key, v); return v; }
   pick(c, from, to, w0) {
-    const g = this.g, ya = Math.atan2(g.X[to] - g.X[from], g.Z[to] - g.Z[from]), o = []; for (const [wi, k] of g.adj[to]) { const w = g.ways[wi]; if (!this.ok(w, c)) continue; for (const q of [k + 1, k - 1]) { if (q < 0 || q >= w.n.length || (w.one && q < k) || w.n[q] === from || g.broken(wi, Math.min(k, q))) continue; const m = w.n[q], a = Math.abs(wrap(Math.atan2(g.X[m] - g.X[to], g.Z[m] - g.Z[to]) - ya)); if (a > (c.hw > 1.1 ? 1.75 : 2.1) || this.offs(c, w, to, m) === null) continue; const dead = !this.leads(to, m, 14, c.hw > 1.1 ? 1 : 0); o.push([w, m, (w === w0 ? 4 : 1) * (a < .4 ? 3 : 1) * (w.c <= 6 ? 1.6 : .7) * (dead ? 1e-4 : 1)]); } }
+    const g = this.g, ya = Math.atan2(g.X[to] - g.X[from], g.Z[to] - g.Z[from]), o = []; for (const [wi, k] of g.adj[to]) { const w = g.ways[wi]; if (!this.ok(w, c)) continue; for (const q of [k + 1, k - 1]) { if (q < 0 || q >= w.n.length || (w.one && q < k) || w.n[q] === from || g.broken(wi, Math.min(k, q))) continue; const m = w.n[q], a = Math.abs(wrap(Math.atan2(g.X[m] - g.X[to], g.Z[m] - g.Z[to]) - ya)); if (a > (c.hw > 1.1 ? 1.75 : 2.1) || this.offs(c, w, to, m) === null) continue; const dead = !this.leads(to, m, 14, c.hw > 1.1 ? 1 : 0); o.push([w, m, (w === w0 ? 4 : 1) * (a < .4 ? 3 : 1) * (w.c <= 6 ? 1.6 : .7) * (dead ? 1e-4 : 1) * this.arrow(c, to, m)]); } }
     if (!o.length) return null; let r = this.r() * o.reduce((a, x) => a + x[2], 0); for (const x of o) if ((r -= x[2]) <= 0) return x; return o[0];
   }
+  /** Drivers go where the arrow on their lane points, all the way through the junction. */
+  arrow(c, to, m) { const g = this.g, L = c.mk; if (!L || Math.hypot(g.X[to] - L.x, g.Z[to] - L.z) > 62) return 1; const t = wrap(Math.atan2(g.X[m] - g.X[to], g.Z[m] - g.Z[to]) - L.yaw), k = Math.abs(t) < .62 ? 'S' : Math.abs(t) > 2.5 ? 'U' : t > 0 ? 'L' : 'R'; return L.m.includes(k) ? 1 : k === 'S' ? .03 : .0005; }
+  mark(c) { const g = this.g, q = g.turns?.get(edge(c.a, c.b)); if (!q) return; const w = c.w, bike = w.c === 2 || w.c === 4 ? 2.6 : .4, inner = w.one ? w.w - bike - .6 : w.w / 2 - bike - .3, n = Math.max(1, Math.round(inner / 3.3)), l = Math.min(n - 1, Math.floor((c.hw > 1.1 ? Math.max(c.lane, .67) : c.lane) * n)); c.mk = { m: q[Math.min(l, q.length - 1)], x: g.X[c.b], z: g.Z[c.b], yaw: Math.atan2(g.X[c.b] - g.X[c.a], g.Z[c.b] - g.Z[c.a]) }; }
   /** The next corner of the line a driver follows: where this lane meets the lane of the street after. */
   extend(c) {
-    const g = this.g, n = this.pick(c, c.a, c.b, c.w), dx = g.X[c.b] - g.X[c.a], dz = g.Z[c.b] - g.Z[c.a], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, o = this.off(c, c.w), x = g.X[c.b], z = g.Z[c.b], stop = g.stop(c.a, c.b), many = g.adj[c.b].length > 2; if (!n) { c.path.push({ x: x - uz * o, z: z + ux * o, h: g.H[c.b], w: c.w, stop }); c.end = 1; return; }
+    this.mark(c); const g = this.g, n = this.pick(c, c.a, c.b, c.w), dx = g.X[c.b] - g.X[c.a], dz = g.Z[c.b] - g.Z[c.a], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, o = this.off(c, c.w), x = g.X[c.b], z = g.Z[c.b], stop = g.stop(c.a, c.b), many = g.adj[c.b].length > 2; if (!n) { c.path.push({ x: x - uz * o, z: z + ux * o, h: g.H[c.b], w: c.w, stop }); c.end = 1; return; }
     const ex = g.X[n[1]] - x, ez = g.Z[n[1]] - z, E = Math.hypot(ex, ez) || 1, vx = ex / E, vz = ez / E, p = this.off(c, n[0], c.b, n[1]), D = ux * vz - uz * vx, bend = Math.abs(Math.atan2(D, ux * vx + uz * vz)); let X, Z;
     if (Math.abs(D) < .3) { const k = (o + p) / 2, nx = -(uz + vz), nz = ux + vx, q = Math.hypot(nx, nz) || 1; X = x + nx / q * k; Z = z + nz / q * k; } else { const ax = x - uz * o, az = z + ux * o, bx = x - vz * p, bz = z + vx * p, t = clamp(((bx - ax) * vz - (bz - az) * vx) / D, -14, 14); X = ax + ux * t; Z = az + uz * t; }
-    c.path.push({ x: X, z: Z, h: g.H[c.b], w: c.w, stop, many, bend }); c.a = c.b; c.b = n[1]; c.w = n[0];
+    c.path.push({ x: X, z: Z, h: g.H[c.b], w: c.w, stop, many, bend }); c.a = c.b; c.b = n[1]; c.w = n[0]; if (E > 34 && bend < .3 && !many && c.hw < 1.1 && this.r() < .3) c.lane = this.r(); // change lanes along the block
   }
   /** Where the car will be every STEP metres ahead: x, z and heading, along its lane plus any swerve. */
   look(c, want) {

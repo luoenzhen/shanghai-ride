@@ -82,7 +82,11 @@ The rider's earphones play four original pieces written for this game. `tools/mu
 
 ## Roads
 
-Centre lines, directions and lane counts are OpenStreetMap's. `tools/fit_roads.py` (called by `bake_city.py`) makes carriageways fit beside each other: missing lane counts come from the same street, lanes narrow to the mapped gap, halves of a divided road that would still overlap are moved apart by a metre or two, and ramps down to the river tunnels are taken off the street. Full order: `bake_city.py`, `bake_poi.py`, `heritage.py`, `signals.py`, `bund.py`, `yuyuan.py`. Drivers keep junctions open when there is no room beyond, and go round whoever stands in their lane.
+Centre lines, directions and lane counts are OpenStreetMap's. `tools/fit_roads.py` (called by `bake_city.py`) makes carriageways fit beside each other: missing lane counts come from the same street, lanes narrow to the mapped gap, halves of a divided road that would still overlap are moved apart by a metre or two, and ramps down to the river tunnels are taken off the street. Full order: `bake_city.py`, `bake_poi.py`, `heritage.py`, `signals.py`, `bund.py`, `yuyuan.py`, `signs.py`. Drivers keep junctions open when there is no room beyond, and go round whoever stands in their lane.
+
+## Signs and lane arrows
+
+`tools/signs.py` (last in the order, once per bake) reads the street graph junction by junction: crossed name plates with both streets on the corners, direction boards with the real streets to the left, ahead and right, arrows for each lane from the turns that one-way rules allow, solid lines before the stop line, speed limits, one-way and no-entry signs. Compass letters follow each street's axis and are checked against the real bearing. OpenStreetMap has turn lanes for only a handful of streets here and speed limits for about 280 stretches; elsewhere the limit of the same street is used, or the usual one for its class (50 main, 40 secondary, 30 to 40 local). Cars turn only where the arrow on their lane points.
 
 ## Traffic lights
 
