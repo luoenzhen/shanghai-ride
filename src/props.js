@@ -87,6 +87,7 @@ export class Props {
       else if (ty === 6) { if (d2 < 12100) p.bike.add(a[i], .13, a[i + 1], r + Math.PI / 2, 1); }
       else if (ty === 7) { if (d2 < 14400) p.bin[binStyle(a[i], a[i + 1])].add(a[i], .13, a[i + 1], r, 1); }
       else if (ty === 9) { if (d2 < 14400) p.ubox.add(a[i], .13, a[i + 1], r, 1.25); }
+      else if (ty === 11) { if (d2 < 22500) this.shrub(a[i], .13, a[i + 1], s, [.35, .4, .1, .55, .75][hs(Math.floor(a[i] / 45), Math.floor(a[i + 1] / 45)) * 5 | 0]); }
       else if (ty === 8) { if (d2 < 40000) this.shrub(a[i], .08, a[i + 1], s * .95); } } }
     for (const l of decks.lamps) { const d2 = (l[0] - x) ** 2 + (l[2] - z) ** 2; if (d2 < 48400) this.lamps.push(l[0], l[1], l[2], l[3]); if (d2 < 250000) p.lamp.add(l[0], l[4], l[2], l[3], 1); }
     all.forEach(k => k.end()); this.sig.needsUpdate = true; return true;
