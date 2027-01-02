@@ -70,7 +70,11 @@ Two fifths of the buildings here are old low houses. `family()` in `src/arch.js`
 
 ## The Bund
 
-`tools/bund.py` (last in the order, once per bake) lays out everything between the kerb of Zhongshan Road and the river wall along the real river line: granite walk, flower wall with openings, two planted belts, lamps, benches, kiosks, places to stand at the rail, the ferry pontoons mapped by OpenStreetMap and the fairway for boats. `src/bund.js` builds it, fills it with people and runs the ferries, cruise boats and barges. In reality the walk stands a few metres above the road on top of the flood wall; here it is level so that one can ride onto it.
+`tools/bund.py` (once per bake) lays out everything between the kerb of Zhongshan Road and the river wall along the real river line: granite walk, flower wall with openings, two planted belts, lamps, benches, kiosks, places to stand at the rail, the ferry pontoons mapped by OpenStreetMap and the fairway for boats. `src/bund.js` builds it, fills it with people and runs the ferries, cruise boats and barges. In reality the walk stands a few metres above the road on top of the flood wall; here it is level so that one can ride onto it.
+
+## Yu Garden
+
+`tools/yuyuan.py` (last in the order, once per bake) sorts the mapped buildings of the quarter into bazaar blocks, garden halls, pavilions, temple halls and the lake teahouse, lowers the bridges to the water, and works out pond banks, the garden wall and its gate, rockeries, lantern strings and places for people. `src/chinese.js` draws the houses: a small kit of swept tiled roofs, hip-and-gable and pointed roofs, timber fronts, lattice windows, open shops and name boards, run in the same worker as the other named buildings. `src/yuyuan.js` adds lake, zigzag bridge, lotus, fish, rocks, lanterns and the crowd. Outlines and names are the map's; the detailing is our own reading of the style, not a survey of each house.
 
 ## Music
 
@@ -78,7 +82,7 @@ The rider's earphones play four original pieces written for this game. `tools/mu
 
 ## Roads
 
-Centre lines, directions and lane counts are OpenStreetMap's. `tools/fit_roads.py` (called by `bake_city.py`) makes carriageways fit beside each other: missing lane counts come from the same street, lanes narrow to the mapped gap, halves of a divided road that would still overlap are moved apart by a metre or two, and ramps down to the river tunnels are taken off the street. Full order: `bake_city.py`, `bake_poi.py`, `heritage.py`, `signals.py`, `bund.py`. Drivers keep junctions open when there is no room beyond, and go round whoever stands in their lane.
+Centre lines, directions and lane counts are OpenStreetMap's. `tools/fit_roads.py` (called by `bake_city.py`) makes carriageways fit beside each other: missing lane counts come from the same street, lanes narrow to the mapped gap, halves of a divided road that would still overlap are moved apart by a metre or two, and ramps down to the river tunnels are taken off the street. Full order: `bake_city.py`, `bake_poi.py`, `heritage.py`, `signals.py`, `bund.py`, `yuyuan.py`. Drivers keep junctions open when there is no room beyond, and go round whoever stands in their lane.
 
 ## Traffic lights
 

@@ -1,8 +1,8 @@
 // What each of the named buildings looks like, read off photographs: storey heights, materials, rows of windows, columns, tops.
 // M: drawing tools from heritage.js. P: outline (metres east, north). d: data (H: height in the city map, E: neighbours' heights, top: parts above).
-export const K = { ash: 0, brick: 1, glass: 2, plain: 3, slate: 4, metal: 5, rust: 6, polish: 7, gold: 8, sign: 9, tile: 10, curtain: 11, glaze: 12 };
+export const K = { ash: 0, brick: 1, glass: 2, plain: 3, slate: 4, metal: 5, rust: 6, polish: 7, gold: 8, sign: 9, tile: 10, curtain: 11, glaze: 12, tube: 13, drip: 14, strip: 15, rafter: 16, lattice: 17, shop: 18, lantern: 19, lacq: 20 };
 /** Lettering: words, colour, width to height. */
-export const SIGNS = [['永安百货', '#ff3a20', 4.2], ['时装商店', '#ffb640', 4.2], ['第一食品', '#ff5030', 4.2], ['第一百货', '#22d07a', 4.2], ['大光明', '#ffd23c', 3.2], ['国泰电影院', '#ff4a2c', 5.2], ['百乐门', '#39c8ff', 3.2], ['和平饭店', '#ffcf6a', 4.2], ['金门大酒店', '#ffcf6a', 5.2], ['美罗城', '#ff6a2a', 3.2], ['上海音乐厅', '#ffe2a0', 5.2], ['震旦', '#e8352a', 2.3]];
+export const SIGNS = [['永安百货', '#ff3a20', 4.2], ['时装商店', '#ffb640', 4.2], ['第一食品', '#ff5030', 4.2], ['第一百货', '#22d07a', 4.2], ['大光明', '#ffd23c', 3.2], ['国泰电影院', '#ff4a2c', 5.2], ['百乐门', '#39c8ff', 3.2], ['和平饭店', '#ffcf6a', 4.2], ['金门大酒店', '#ffcf6a', 5.2], ['美罗城', '#ff6a2a', 3.2], ['上海音乐厅', '#ffe2a0', 5.2], ['震旦', '#e8352a', 2.3], ['和丰楼', '#ffcf62', 3.1, '700 K'], ['天裕楼', '#ffcf62', 3.1, '700 K'], ['悦宾楼', '#ffcf62', 3.1, '700 K'], ['皕灵楼', '#ffcf62', 3.1, '700 K'], ['上海老饭店', '#ffcf62', 5.2, '700 K'], ['华宝楼', '#ffcf62', 3.1, '700 K'], ['童涵春堂', '#ffcf62', 4.2, '700 K'], ['小世界会所', '#ffcf62', 5.2, '700 K'], ['景容楼', '#ffcf62', 3.1, '700 K'], ['湖心亭', '#ffcf62', 3.1, '700 K'], ['三穗堂', '#ffcf62', 3.1, '700 K'], ['点春堂', '#ffcf62', 3.1, '700 K'], ['得月楼', '#ffcf62', 3.1, '700 K'], ['听涛阁', '#ffcf62', 3.1, '700 K'], ['藏宝楼', '#ffcf62', 3.1, '700 K'], ['城隍庙', '#ffcf62', 3.1, '700 K'], ['豫园', '#ffcf62', 2.1, '700 K']];
 const E = [1, 0], N = [0, 1], W = [-1, 0], S = [0, -1], R = Array;
 const rep = (n, v) => Array(n).fill(v);
 // window types

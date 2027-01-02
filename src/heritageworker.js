@@ -1,6 +1,7 @@
 // The drawing tools behind heritage.js: walls with real openings, columns, cornices, gables, domes, towers. Runs in a worker so that riding never stutters.
 import { ShapeUtils, Vector2 } from 'three';
 import { LIST, SIGNS, K } from './heritage_list.js';
+import { quarter } from './chinese.js';
 const PI = Math.PI;
 const hs = (a, b = 0, c = 0) => { const q = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return q - Math.floor(q); };
 const mul = (c, k) => c.map(v => v * k);
@@ -87,4 +88,4 @@ const pick = { /** corner furthest in a direction, moved inwards */
   /** longest side facing a way */ side(M, P, d) { let b = null; P.forEach((a, i) => { const F = M.frame(a, P[(i + 1) % P.length]); if (F.n[0] * d[0] + F.n[1] * d[1] > .6 && (!b || F.L > b.L)) b = F; }); return b || M.frame(P[0], P[1]); },
   /** same outline, smaller, about its middle */ scale(P, k, kx = k) { const c = pick.mid(P); return P.map(p => [c[0] + (p[0] - c[0]) * kx, c[1] + (p[1] - c[1]) * k]); },
   /** a blunt end turned into a round bow: sides facing d are replaced by a curve that stays inside the outline */ bow(P, d, back, n = 9) { const N = P.length, f = P.map((a, i) => { const b = P[(i + 1) % N], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return (b[1] - a[1]) / L * d[0] - (b[0] - a[0]) / L * d[1] > .55; }); let s = f.findIndex((v, i) => v && !f[(i + N - 1) % N]); if (s < 0) return P; let e = s; while (f[e % N]) e++; const A = P[s], B = P[e % N], p = P[(s + N - 1) % N], q = P[(e + 1) % N], at = (u, v) => { const L = Math.hypot(v[0] - u[0], v[1] - u[1]), k = Math.min(.9, back / L); return [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k]; }, a = at(A, p), b = at(B, q), O = []; for (let i = 0; i <= n; i++) { const t = i / n, w = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3]; O.push([0, 1].map(j => a[j] * w[0] + A[j] * w[1] + B[j] * w[2] + b[j] * w[3])); } const keep = []; for (let i = e % N; i !== s; i = (i + 1) % N) keep.push(P[i]); return [...O, ...keep.slice(1)]; } };
-self.onmessage = e => { const { k, d, near } = e.data, M = new Mesh(near); let r = null; try { LIST[k](M, d.P, d, pick); r = M.arrays(); } catch (x) { console.warn('heritage', k, x); } self.postMessage({ k, near, r }, r ? [r.p.buffer, r.n.buffer, r.c.buffer, r.g.buffer, r.i.buffer] : []); };
+self.onmessage = e => { const { k, d, near } = e.data, M = new Mesh(near); let r = null; try { d.B ? quarter(M, d) : LIST[k](M, d.P, d, pick); r = M.arrays(); } catch (x) { console.warn('heritage', k, x); } self.postMessage({ k, near, r }, r ? [r.p.buffer, r.n.buffer, r.c.buffer, r.g.buffer, r.i.buffer] : []); };

@@ -8,9 +8,9 @@ import { lit, G } from './shading.js';
 import { addSolid } from './ground.js';
 const h3 = (a, b, c = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return s - Math.floor(s); };
 const BRONZE = [.050, .055, .048], STONE = [.50, .47, .43], DARK = [.10, .10, .105], WHITE = [.80, .80, .78], TEAK = [.24, .125, .06];
-const K = { paint: 0, glow: 1, slab: 2, flower: 3, hedge: 4, soil: 5, plum: 6, granite: 7, hull: 8, glass: 9, strip: 10 };
+export const K = { paint: 0, glow: 1, slab: 2, flower: 3, hedge: 4, soil: 5, plum: 6, granite: 7, hull: 8, glass: 9, strip: 10 };
 /** Everything here shares one material; `bk` is [surface, strength], `color` the base colour, uv are metres. */
-const mat = () => lit(new T.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), s => {
+export const mat = () => lit(new T.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), s => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 bk;attribute vec2 buv;varying vec2 vBk;varying vec2 vBu;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBk=bk;vBu=buv;');
   s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', `#include <lights_pars_begin>
     varying vec2 vBk;varying vec2 vBu;float bR=.7,bM=0.,bB=0.;vec3 bE=vec3(0.);
@@ -34,7 +34,7 @@ const mat = () => lit(new T.MeshStandardMaterial({ vertexColors: true, roughness
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=bE;');
 }, 'bund');
 /** A little builder: boxes, turned parts and ribbons, all tagged with surface and colour. */
-class Mk {
+export class Mk {
   constructor() { this.l = []; }
   put(g, c, k = 0, w = .6, uv) { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, P = g.attributes.position, N = g.attributes.normal; const C = new Float32Array(n * 3), B = new Float32Array(n * 2), U = new Float32Array(n * 2); for (let i = 0; i < n; i++) { C.set(c, i * 3); B[i * 2] = k; B[i * 2 + 1] = w; if (uv) { U[i * 2] = uv[i * 2]; U[i * 2 + 1] = uv[i * 2 + 1]; } else { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.abs(N.getX(i)), b = Math.abs(N.getY(i)), e = Math.abs(N.getZ(i)); if (b > a && b > e) { U[i * 2] = x; U[i * 2 + 1] = z; } else if (a > e) { U[i * 2] = z; U[i * 2 + 1] = y; } else { U[i * 2] = x; U[i * 2 + 1] = y; } } } for (const q of Object.keys(g.attributes)) if (q !== 'position' && q !== 'normal') g.deleteAttribute(q); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setAttribute('bk', new T.BufferAttribute(B, 2)); g.setAttribute('buv', new T.BufferAttribute(U, 2)); this.l.push(g); return this; }
   box(w, h, d, x, y, z, c, k, q, r = 0) { const g = new T.BoxGeometry(w, h, d); if (r) g.rotateY(r); return this.put(g.translate(x, y + h / 2, z), c, k, q); }
